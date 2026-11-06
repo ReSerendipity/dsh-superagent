@@ -8,6 +8,18 @@ import { TicketLine } from './rows.tsx'
 import { healthText, localized, reasonLabel, valueLabel, readableMarkers } from './text.ts'
 import { CheckSetupButton, ConfirmButton, Hint, LoadState, Section, SetupMessage } from './widgets.tsx'
 
+/** The four states `scripts/dsh-superagent status` encodes as exit codes, minus "not running": a rendered panel proves the backend runs. */
+export type RuntimeVerdict = 'setup' | 'broken' | 'paused' | 'ok'
+
+/** Folds the setup problem and the live problem list into the same verdict the CLI reports as an exit code. */
+export function verdictOf(setupProblem: boolean, problems: readonly { kind: string }[]): RuntimeVerdict {
+  if (setupProblem) return 'setup'
+  const kinds = new Set(problems.map(problem => problem.kind))
+  if (kinds.has('runtime-error') || kinds.has('source-error')) return 'broken'
+  if (kinds.has('executor-paused')) return 'paused'
+  return 'ok'
+}
+
 function ProblemLine({ problem, onChanged }: { problem: Problem; onChanged: () => Promise<void> }) {
   const { t, call, navigate } = usePanel()
   const post = useAction((request: () => Promise<unknown>) => request(), { reload: onChanged })
@@ -70,10 +82,14 @@ export function OverviewPage() {
   </span>
   const more = (route: Route) => <button type="button" className="dt-textlink dt-more-link"
     onClick={() => navigate(route)}>{t('details')}</button>
+  const verdict = verdictOf(Boolean(setup?.problem), data.problems)
+  const verdictKey = { setup: 'verdictSetup', broken: 'verdictBroken', paused: 'verdictPaused', ok: 'verdictOk' } as const
   return <>
     {error && <LoadState error={error} loading={false} />}
     <Section title={t('aboutWhatTitle')}>
       <Hint>{t('aboutWhat')}</Hint>
+      {/* The one line an operator would otherwise have to assemble from the problem list and the CLI's exit code. */}
+      <Hint><span className="dt-verdict" data-state={verdict}>{t('verdictLabel')}：{t(verdictKey[verdict])}</span> {t('verdictNotRunning')}</Hint>
       <div className="dt-row-meta dt-row-buttons">
         <Button variant="outline" size="sm" icon={<Icon name="settings" size={14} />}
           onClick={() => navigate({ page: 'about' })}>{t('aboutOpenGuide')}</Button>

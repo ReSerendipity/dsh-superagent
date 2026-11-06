@@ -52,4 +52,10 @@ source.report('relayQueue', { state: 'error', detail: … })
 | 一次性故障记录 | 无（只有当前状态） | `%APPDATA%\Superagent\watchdog\watchdog.log`、`alerts.log` |
 | 后端原始 stdout | 无 | 启动日志（带 token 的 URL 只在这里） |
 
-**已知差异（未做）**：面板没有把上面四个**退出码语义**合成一行"运行判读"，运维要自己从多个部件状态推。补齐它需要改 `src/client/overview.tsx` 并加一条面板测试，本轮未做——记在这里，不当作已实现。
+**已知差异（0.3.0 已补）**：面板现在在「这个面板是什么」下方给出**一行运行判读**，把 setup 问题与实时故障折叠成和 CLI 退出码同义的结论：
+- `等待配置` ↔ CLI **3**
+- `部件报错` ↔ CLI **2**（重启不解决）
+- `处理已暂停`（CLI 仍报 0/2，面板额外说明）
+- `正常` ↔ CLI **0**
+
+`未运行`（CLI **1**）**无法在面板里表达**——能看到这个面板就说明后端在跑；这一行文字里也写明了这点。判据：面板测试断言同一份状态渲染出 `运行判读：部件报错`，且 `verdictOf()` 对四种输入分别返回 `setup/broken/paused/ok`（`tests/panel-overview.spec.tsx`）。

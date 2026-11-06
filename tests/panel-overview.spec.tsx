@@ -3,6 +3,7 @@
 import { expect, it } from 'vitest'
 import { en, zh } from '../src/client/locales.ts'
 import { usePanel, mount, remount, all, find, tab, click, text } from './fixtures/panel.tsx'
+import { verdictOf } from '../src/client/overview.tsx'
 import { server, droppedReply, threadSummary } from './fixtures/panel-server.ts'
 
 usePanel()
@@ -156,4 +157,13 @@ it('says when no Source is on, an Eval is past its deadline or a message keeps f
   await click(tab(zh['tab.overview']))
   await click('评估超时未决定：#9 迟迟未决')
   expect(server.requests.some(request => request.path.startsWith('threads/github:9'))).toBe(true)
+})
+
+it('folds setup problems and live component errors into the verdict the CLI encodes as exit codes', async () => {
+  await mount()
+  expect(text()).toContain('运行判读：部件报错')
+  expect(verdictOf(true, [])).toBe('setup')
+  expect(verdictOf(false, [{ kind: 'source-error' }])).toBe('broken')
+  expect(verdictOf(false, [{ kind: 'executor-paused' }])).toBe('paused')
+  expect(verdictOf(false, [{ kind: 'eval-unjudged' }])).toBe('ok')
 })

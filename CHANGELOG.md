@@ -23,6 +23,15 @@ the new history. A full bundle of the previous history is kept outside the repos
 (`dsh-superagent-full-20261106-201647.bundle`). NOTICE keeps the credit to upstream and to the author whose
 work originated parts of the Windows layer - that is attribution, not lineage.
 
+### Added — one line that answers "is it running right?"
+
+The panel could show every health part and every problem, but an operator had to assemble the answer that
+`scripts/dsh-superagent status` gives as an exit code. The overview now leads with a runtime verdict folded
+from the setup problem and the live problem list: 等待配置 (CLI 3), 部件报错 (CLI 2), 处理已暂停, or 正常
+(CLI 0). "Not running" (CLI 1) cannot be shown from inside the panel - a rendered panel proves the backend
+runs - and the line says so. Pinned by a panel test that asserts both the rendered verdict and the pure
+`verdictOf()` mapping for all four inputs.
+
 ### Added — DSH 0.2.2 compatibility
 
 Checked against the real `@deepseek-ai/dsh@0.2.2-rc.1`, not inferred: 0.2.2 removed
