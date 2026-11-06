@@ -229,6 +229,25 @@ dsh plugin --profile <name> add "file:<abs>/dist/dsh-superagent-0.3.0.tgz"
 
 **为什么这么做**：仓库要作为独立项目维护，而不是带着"某个移植的下家"的历史。NOTICE 里对上游与早期 Windows 层作者的署名保留——那是许可与事实，不属于历史包袱。
 
+### 2.11 0.4.0 装进官方应用：人话策略编辑器的真机验收（2026-11-06）
+
+**判据**：`docs/022` §12 PE-5。路线是用户选的「本地 tarball 装」，不走 push。
+
+| 步 | 事实 |
+|---|---|
+| 产物 | `pnpm pack:plugin` → `dist\dsh-superagent-0.4.0.tgz`（342,927 B，`sha256 4c41ceb4f669e8ce…`）；解包目录 `dsh-superagent-0.4.0\package`，其 `lib\client.js` 与 `git show HEAD:lib/client.js` 同为 `87d8b7e59c14f889`（前 16 位） |
+| 卸载 | 插件页 → 卸载 → 确认框「卸载」。回读：profile `package.json` 的 `dependencies` 与 `dsh.profile.bundles` 均不再含 `dsh-superagent`，`node_modules\dsh-superagent` 目录消失；`cordis.patch.yml` 里 `stateDir` 与 `dsh-superagent-inbox disabled:false` **两条存活**（卸载不清补丁层） |
+| **坑（新发现）** | 对话框只收「包名 / GitHub 仓库地址 / **本地目录路径**」，不收 `.tgz`；装完 profile 记的是 **`link:C:/…/package`**。`link:` 依赖 pnpm **不会**安装被链目录的 dependencies，于是首次启用报 `ERR_MODULE_NOT_FOUND: Cannot find package 'proper-lockfile' imported from …\node_modules\dsh-superagent\lib\index.js`，组件页 3 条未激活（`dsh-superagent` 未运行 + github/inbox `pending (waiting for service: orchestrator)`） |
+| 处置 | 把 `proper-lockfile@4.1.2`（含 `graceful-fs`/`retry`/`signal-exit`）与 `zod@4.4.3` 从本机 pnpm 虚拟仓复制进 `package\node_modules\`；在解包目录内 `import('proper-lockfile')` 与 `import('zod')` 均解析成功 |
+| 重启 | 菜单「应用 → 退出」（**关窗口不算**）→ 进程清零、`superagent.lock` 释放 → 重新起。第一次 `launch_app` 后 25 s 无窗口且无监听端口，进程随后自行消失；从 exe 直接起才把 web 端口打出来（`dsh web: http://127.0.0.1:11694`）。**结论：不要拿 `launch_app` 的返回当"应用起来了"，要读端口** |
+| 后端 | `GET /orchestrator/api/state`：12 部件**全 ready**、`setup.problem = null`、`paused false`；概览「运行判读：正常」；组件页 v0.4.0 |
+| 目视 | 设置 → 评估 → 在各来源上：GitHub 页三组标题齐（谁可以派活 1 / 哪些消息自动接 0 / 哪些消息只记录 0），固定行「名单里的人点了名 → 自动接」无开关，三个「名单外的人点了名」各给 自动接/只记录/不理会；**本地收件目录页** record 组有两条且**只给 只记录/不理会**（未点名的消息不可能成为明确的请求），计数 1，与默认值 `listedUnaddressed: inferred` 一致；「高级：逐格准入表」默认收起 |
+| 交叉回读 | 选「自动接」→ 警告图标当场出现、计数 0→1 → 保存（toast「已保存」）。独立读 `GET settings`：`sources.github.admission = { issues: { unlistedAddressed: "explicit" } }`，`policyVersion` `729567b9… → 6d0347f3…`；展开高级，同一格 `<select>` 显示「明确的请求」。**还原**后 UI 未刷新页面就跟着变回「不理会 / 忽略」、计数回 0——证明表单读的是存储而不是本地草稿 |
+| 还原 | `PUT settings/policy`（`admission: {}`）后 `policyVersion` 回到 **`729567b92b613b92de531d6b8dda8718`**，与开工前**逐字符相同**；块 revision 3→4（多一条保存历史，属预期）。规则数组未变 `[[copy,true],[visual,true]]` |
+| 现场残留 | desktop profile 现在钉的是 `link:C:\Users\Doro\APP\repository\dsh-superagent-0.4.0\package`，**不再是 `git+…#af55018`**；改前的 `package.json`/`pnpm-lock.yaml`/`cordis.patch.yml` 备份在 `C:\Users\Doro\.dsh\profiles\_backup_superagent_pre040_20261106-221801\` |
+| 未做 | 暗色主题未单独截图（新增样式只用 `var(--dsw-alias-*)` 令牌，无写死颜色）；`file:` 装法（非 `link:`）未测——应用的入口只有「本地目录」 |
+
+**这一节推翻的话**：`docs/020`/`README` 里"一条命令装 tarball"指的是**命令行 profile**（`dsh plugin add file:…tgz`）；官方应用的插件页走的是 `link:` 目录，**不自带依赖**。要在应用里用本地包，要么先在该目录 `pnpm install`，要么按原路用 GitHub 地址 + 完整 commit。
 
 
 ## 3. 补上游未做的机制（默认关闭）

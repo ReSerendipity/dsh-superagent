@@ -192,6 +192,7 @@
 | PE-2 | 面板跑在 fake 管理 API 上 | `pnpm vitest run tests/panel-eval.spec.tsx` | 13 例绿，含三条交叉路径：**表单选「自动接」→ 保存 → 落盘 `admission` 与展开高级表格后该 `<select>` 的回读值同为 `explicit`**；**表格里改成「不理会」→ 表单选中态跟着变**（含计数徽标 `['1','0','0']`）；**其他群未接收时表单不问这一格**。反控：默认态下 `.dt-admission` 不在 DOM 里（表格只能从高级进入） | ✅ |
 | PE-3 | 既有判据不得退化 | 同一套件 + `git diff tests/panel-eval.spec.tsx` | 原 10 例**一条未删**。三处失效均为 DOM 结构变化（字段进 `Section`、表格折叠），改法是"先点高级"再断言，并把原先全文档计数的 `.dt-admission-slot` 收窄到表格内、另加表单侧的 6 项/1 警告正控；`计入策略版本` 的反控仍成立（折叠即不渲染） | ✅ |
 | PE-4 | 不动引擎 | `git diff --stat` 范围 | 写入的键仍是 `policy.sources[<来源>].admission[row][cell]`；`src/core/**` 与 `src/policy.ts` 零改动；`policyVersion()` 的输入 `{rules, mode, sources}` 未变，所以人话表单不会额外让工单失权；三组的分类只读 `ADMISSION_OPTIONS` | ✅ |
-| PE-5 | 装进官方 DeepSeek Harness | 应用菜单「应用 → 退出」（关窗口不算）→ 重装 → 面板 评估 | 三组中文标题在**首屏**出现；名单计数=该来源 `allowed` 长度；选「自动接」即出现"任何人点名都能直接发起工作"警告；保存并重进后仍是所选值；高级表格与三组同格同值 | ⏳ 待目视（本机尚未复验，不得写成通过） |
+| PE-5 | 装进官方 DeepSeek Harness | 应用菜单「应用 → 退出」（关窗口不算）→ 重装 → 面板 评估 | 三组中文标题在**首屏**出现；名单计数=该来源 `allowed` 长度；选「自动接」即出现"任何人点名都能直接发起工作"警告；保存并重进后仍是所选值；高级表格与三组同格同值 | ✅ 2026-11-06 真机：GitHub 页 1/0/0、本地收件目录页 1/0/1；警告当场出现且计数 0→1；保存后独立读 `GET settings` 得 `admission={issues:{unlistedAddressed:"explicit"}}`、`policyVersion` `729567b9→6d0347f3`，高级表格同格显示「明确的请求」；还原后 `policyVersion` **逐字符回到 `729567b92b613b92de531d6b8dda8718`**。全过程与坑见 `docs/021` §2.11 |
+| PE-6 | 判据要在**用户实际会走的那条路**上取 | 本地目录安装（应用插件页唯一的本地入口） | 启用后组件不得停留在 `ERR_MODULE_NOT_FOUND` / `pending (waiting for service)`；若安装方式记的是 `link:`，**必须**先让被链目录自带依赖（`pnpm install`），否则本插件的 `proper-lockfile` 与 `zod` 不会被装进 profile | ✅ 缺陷已复现并绕过（复制两个依赖进 `package\node_modules`，随后 12 部件全 ready）；**未修**：这是交付形态问题——tarball 装法（`file:`）与目录装法（`link:`）依赖行为不同，`docs/020` 的"一条命令安装"只覆盖命令行 profile |
 
-**引用这一节时不许说的话**：说"新手不用看懂准入表了"——表格还在，只是折叠；说"权限模型变了"——变的是措辞和位置，`src/policy.ts` 的门与重校验一行没动。
+**引用这一节时不许说的话**：说"新手不用看懂准入表了"——表格还在，只是折叠；说"权限模型变了"——变的是措辞和位置，`src/policy.ts` 的门与重校验一行没动；说"本地目录安装=一条命令安装"——前者走 `link:` 不带依赖（PE-6），后者走的是命令行 profile 的 `file:`。
