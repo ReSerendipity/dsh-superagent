@@ -24,6 +24,20 @@ kind of message is not asked about at all. 名单里的人点了名 is a fixed l
 The recording group names the current accept mode, since whether a recorded candidate becomes a Ticket is the
 mode's decision, not the table's.
 
+### Added — three styles to pick instead of writing policy prose
+
+The three team sections (沟通方式 / 工单范围 / 交付要求) were 18,331 bytes of English that a person had to read before
+changing how the agent talks. Above the section list there is now a style bar - 极简中文, 详细带证据, 只报结果 - which
+fills all three sections at once and reads back as the current style until a single character is edited, then it says
+"自己写的". Saving goes through the existing prompt revision path; nothing new is stored.
+
+A style must not trade away the discipline that lives in the same three sections, so the rules are kept once in
+`src/app/prompt-presets.ts` and re-attached to every preset: returning results to the source conversation, a PR not
+meaning merged, silence by default, the automated-agent line on GitHub, no fabricated PRs, no auto-merge from the
+agent account, never approving for a reviewer, never weakening a check, signed-off commits, no claimed PR in local
+mode, and never writing the delivery reply file by hand. `tests/prompt-presets.spec.ts` names each of those in every
+preset, requires a preset to be shorter than the built-in text, and fails if a style file exists that no preset reads.
+
 ### Fixed — the build now carries its own dependencies
 
 Installing the plugin from a local directory in DeepSeek Harness records a `link:` dependency, and pnpm installs no

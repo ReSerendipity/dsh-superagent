@@ -165,6 +165,9 @@ div.dt-preview-head { color: var(--dsw-alias-label-secondary); }
 .dt-prompt { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 20px; align-items: start; }
 .dt-prompt-nav { display: flex; flex-direction: column; gap: 2px; }
 .dt-prompt-nav button { justify-content: flex-start; }
+.dt-preset-bar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 13px; line-height: 20px; }
+.dt-preset-options { display: inline-flex; gap: 6px; flex-wrap: wrap; }
+.dt-preset-current { margin-left: auto; color: var(--dsw-alias-label-caption); font-size: 12px; }
 .dt-disclosure-body { padding: 8px 0 8px 28px; display: flex; flex-direction: column; gap: 8px; }
 @container (max-width: 640px) {
   .dt-tab { padding: 0 8px; font-size: 13px; }
