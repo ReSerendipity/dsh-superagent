@@ -254,6 +254,21 @@ dsh plugin --profile <name> add "file:<abs>/dist/dsh-superagent-0.3.0.tgz"
 **这一节推翻的话**：先前写的"官方应用的插件页走 `link:` 目录，不自带依赖"在 0.3.0 是对的，0.4.0 起作废——依赖已经在产物里；`docs/020`/`README` 的"一条命令安装"从此对命令行 profile 与应用插件页同时成立。
 
 
+### 2.12 自包含产物与风格预设的应用内复验（2026-11-07，跨零点）
+
+| 项 | 事实 |
+|---|---|
+| 推送 | `f949ba4..8775d6d`（2 个提交：`a74b0f3` 自包含产物、`8775d6d` 风格预设）。`gh api refs/heads/main` 回读 `8775d6d220f2…`；远端 tag 仍只有 `v0.3.0`（未发 Release，仓库保持 private） |
+| PE-6 复验 | `pnpm pack:plugin` → `dist\dsh-superagent-0.4.0.tgz` 405,477 B、`sha256 ae6618624e4d8c0c…`（比 0.3.0 的 342,927 B 大 62 KB，即打进来的两个包）；解到 `repository\pe6-check-8775d6d\package`（**故意不带 node_modules**）。在该目录内 `require.resolve('zod')` 与 `require.resolve('proper-lockfile')` 均 `MODULE_NOT_FOUND`，`import('./lib/index.js')` 报的是 `Cannot find package '@deepseek-ai/schemastery'` —— 也就是说旧故障的两个触发条件都被忠实重建，而产物已不再问它们要东西 |
+| 应用内 | 插件页「本地目录」装该目录 → 重启 → `GET /orchestrator/api/state`：**12 部件全 ready**（`inbox` 与 `github` 各自 ready），无 `启用失败` 提示。对照 §2.11：同一条路在 `f949ba4` 上必炸 |
+| PS-5 目视 | 面板 设置 → 提示词 → 编辑：「风格预设」条在段落导航之上，三枚按钮（极简中文/详细带证据/只报结果）+ 说明气泡；点「极简中文」→ 保存条出现「未保存 · 基于版本 5 · 3 处修改」、右侧转「当前预设 极简中文」、正文里能看到底线句（`结果回到原会话交付…` / `建 PR 不等于已修好…` / `默认沉默…` / `GitHub 上发的每条消息…这是自动智能体发的，不是人。`）；重启后面板读回「当前：自己写的」，三段仍是本机自己的英文文本 |
+| **事故** | 目视后要点「放弃修改」，坐标 `(1114,740)` 实际命中的是「保存」→ 预设落了盘（`revision 6`）。立即用开工前抓的快照 `PUT prompts`（`baseRevision` 取当时的 6）还原，回读 `revision 7` 且 `config` 与快照 **JSON 逐字节相同**（三段长度 10241/3180/5080、`skills` 只有 `orchestration-discipline`、`overrides` 空）。净副作用：提示词历史多两条记录，正文无损。**教训**：这个面板的保存/放弃两个按钮在同一行且间距小，坐标读高一个档位就会点错——后续要么用元素索引，要么先滚动定位再取索引，不许凭肉眼坐标点破坏性按钮 |
+| 终态 | desktop profile = `git+https://github.com/ReSerendipity/dsh-superagent.git#8775d6d220f21255d0c8b0de678ef5b362f9cd37`，`bundles` 含插件，安装副本是真实目录（`lib/index.js` sha256 前缀 `a0cd9702fad457d9` 与 `git show 8775d6d:lib/index.js` 相同）；`GET prompts` 带 `presets: brief,evidence,result`；`setup.problem=null`、`paused=false` |
+| 现场残留 | 两个测试用目录仍在 `C:\Users\Doro\APP\repository\`：`dsh-superagent-0.4.0\`（§2.11 那次，profile 已不引用）与 `pe6-check-8775d6d\`（本轮，profile 已不引用）。用户未授权删除，保留待处置。§2.11 的三文件备份仍在 `.dsh\profiles\_backup_superagent_pre040_20261106-221801\` |
+
+**这一节能说的**：自包含产物让"本地目录"这条路与 git 路等价了，且是在应用里、在重建的坏条件下验出来的。
+**这一节不能说的**：不能说"预设的保存-重进在应用里验过"——那一腿故意没在你的部署上做（会覆盖你改过的人格文），它由 jsdom 的 PS-4 证明；也不能把误点保存说成"未影响部署"，它落了盘、只是被逐字节还原了。
+
 ## 3. 补上游未做的机制（默认关闭）
 
 | 声称的能力 | 代码 | 证据 |
