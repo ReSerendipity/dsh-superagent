@@ -78,4 +78,9 @@ set "GH_CONFIG_DIR=%USERPROFILE%\.dsh\state\<instance>\gh-config"
 
 1. **桌面应用的多实例管理**：现在第二个实例要手工起（命令行）。应用侧应提供「实例列表 / 新建 / 启停 / 打开窗口」，每个实例一条记录（profile、stateDir、端口、配置路径）。
 2. **实例级 Watchdog 的统一视图**：目前每个实例的 Watchdog 各管自己；若要多实例总览，需要一个更外层的观察者（不属于任何单实例）。
-3. **端口冲突**：手工配置端口；应用侧可在启动时探测空闲端口并写回覆盖层（现有桌面应用已对单实例用 `--patch` 做这件事，可复用）。
+3. **端口冲突** —— **已做（2026-11-07）**：应用启动时先探测钉住的端口（实例记录 `port` 或 `SUPERAGENT_PORT`），
+   被占则把 overlay 写成 `0`（系统分配）并在日志/启动页说明。**刻意不回一个「刚探到的空闲号」**：
+   探针要 bind→close 才能确认空闲，那中间留着一个被抢的窗口；写 0 让内核在后端 bind 的瞬间挑，
+   竞态就没了。判定与探测拆在 `windows-app/port-probe.js`（纯 `net`，无 Electron 依赖），
+   单测 `node --test windows-app/port-probe.test.js` 6 例；`main.js` 的 `resolveOverlayPort()` 只负责
+   把结果写进 overlay 与 splash 提示。

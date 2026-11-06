@@ -112,6 +112,14 @@ Why: `%USERPROFILE%\.dsh\profiles\superagent\cordis.patch.yml` pins
 anything else holds 3082. The generated overlay is applied *after* the profile
 layer, so the port becomes 0 (OS-assigned).
 
+**Pinned ports are probed before the overlay is written.** `SUPERAGENT_PORT` (or a `port` field in
+an instance record) may pin a number; if something already holds it — a second window, a stray
+backend — the launcher logs `requested port <n> is busy (EADDRINUSE); using an OS-assigned port
+instead` and writes `0` into the overlay. It deliberately does **not** hand back a "free" number it
+just probed: probing binds and then releases the socket, and another process can take it in that
+gap, whereas `0` lets the kernel choose at the moment the backend binds. The logic lives in
+`port-probe.js` and has plain-node tests: `node --test windows-app/port-probe.test.js`.
+
 The app then reads the child's stdout until it matches
 
 ```

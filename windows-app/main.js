@@ -22,6 +22,7 @@ const { spawn, spawnSync } = require('child_process');
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const portProbe = require('./port-probe.js');
 
 const APP_TITLE = 'DSH-Superagent';
 const SPLASH_DELAY_MS = 0;
@@ -149,6 +150,8 @@ const state = {
   tools: null,
   envMissing: [],
   splashNote: null,
+  /** Set when a pinned port was busy and the overlay fell back to an OS-assigned one. */
+  portFallback: null,
 };
 
 /* ------------------------------------------------------------------ */
@@ -468,12 +471,12 @@ function writePatchOverlay(port) {
   return PATCH_FILE;
 }
 
-function resolveBackend(tools) {
+function resolveBackend(tools, listenPort) {
   const node = resolveNode();
   const dshBin = resolveDshBin();
   const bundled = resolveBundledRuntime();
   const cwd = backendCwd();
-  const patch = writePatchOverlay(REQUESTED_PORT);
+  const patch = writePatchOverlay(listenPort === undefined ? REQUESTED_PORT : listenPort);
   // --patch is a LAUNCHER flag: it must come before the app's own options
   // (--no-open). Passing it afterwards makes the app CLI reject it as
   // "unknown option '--patch'". The overlay path must be a native Windows
@@ -683,12 +686,42 @@ function extraWithHint(base) {
         : '请检查该目录的权限或安全软件拦截。'));
   }
   if (/EADDRINUSE/i.test(all)) {
-    hints.push('端口被占用：本应用的 overlay 本应使用 0（系统分配）。若你设置了 SUPERAGENT_PORT，请改为 0。');
+    hints.push('端口被占用：启动前已探测过钉住的端口，被占时会自动回落 0（系统分配）。' +
+      '若这里仍报 EADDRINUSE，说明占用方是在探测之后才抢到的（竞态），重启一次即可；' +
+      '若你设置了 SUPERAGENT_PORT，建议改为 0。');
   }
   return hints.length ? hints.join('\n') + '\n\n' + base : base;
 }
 
-function startBackend() {
+/**
+ * Resolve the listen port before writing the overlay.
+ *
+ * `REQUESTED_PORT` comes from the instance record or SUPERAGENT_PORT; `0` already means
+ * "kernel-assigned", so there is nothing to probe. Only a *pinned* port can collide — a second
+ * window on the same manifest, or a stray backend left behind. On collision we fall back to 0
+ * rather than to a probed free number: see windows-app/port-probe.js for why.
+ */
+async function resolveOverlayPort() {
+  let listen;
+  try {
+    listen = await portProbe.resolveListenPort(REQUESTED_PORT);
+  } catch (error) {
+    // Probing is best-effort: a probe failure must not stop the backend from starting.
+    log('[backend] port probe failed: ' + (error && error.message));
+    state.portFallback = null;
+    return REQUESTED_PORT;
+  }
+  if (listen.fellBack) {
+    log('[backend] requested port ' + listen.requested + ' is busy (' + listen.reason +
+      '); using an OS-assigned port instead');
+    state.portFallback = { requested: listen.requested, reason: listen.reason };
+  } else {
+    state.portFallback = null;
+  }
+  return listen.port;
+}
+
+async function startBackend() {
   if (state.quitting) return;
   // A window closed while its backend kept running leaves the state lock held; clear that orphan first.
   cleanupOrphanBackends();
@@ -704,7 +737,12 @@ function startBackend() {
   } else {
     state.splashNote = null;
   }
-  const resolved = resolveBackend(tools);
+  const listenPort = await resolveOverlayPort();
+  if (state.quitting) return;
+  if (state.portFallback && !state.splashNote) {
+    state.splashNote = '端口 ' + state.portFallback.requested + ' 已被占用，本窗口改用系统分配的端口。';
+  }
+  const resolved = resolveBackend(tools, listenPort);
 
   if (resolved.missing) {
     log('[backend] cannot start: ' + resolved.reason.replace(/\n+/g, ' | '));
