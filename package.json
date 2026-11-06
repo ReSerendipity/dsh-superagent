@@ -2,7 +2,7 @@
   "name": "dsh-superagent",
   "author": "DeepSeek Harness Team <team@dsh.dev>",
   "license": "MIT",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "private": true,
   "description": "DSH-Superagent —— DeepSeek 团队最新 SuperAgent 在 DSH 工具里的 Windows 深度适配版（非官方产品）。它把 GitHub 仓库（issue/PR/评论/CI）、可选的飞书群聊或本机收件目录变成持续的事件源：获授权的请求变成工单，在各自隔离的 DSH 会话里执行，结果回贴到原处；面板管触发、评估、执行与设置。可直接装进官方 DeepSeek Harness 应用（无需第二个程序），也支持完全不配 GitHub 的本地模式；并按官方设计补齐了上游尚未实现的 Watchdog 控制回路与 Router 分片。上游：https://github.com/deepseek-ai/dsh-superagent-prototype（MIT，Copyright (c) 2026 DeepSeek Harness Team）；本构建：https://github.com/ReSerendipity/dsh-superagent",
   "type": "module",

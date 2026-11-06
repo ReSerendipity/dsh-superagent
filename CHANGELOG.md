@@ -7,6 +7,31 @@ Upstream behaviour is tracked in [`WINDOWS-DELTA.md`](WINDOWS-DELTA.md); this fi
 The npm package id stays `dsh-superagent` (plugin id, profile dependency and internal paths); only the displayed
 product name changed to DSH-Superagent.
 
+## [0.4.0] — 2026-11-06
+
+### Added — the Policy as three questions a person already asks
+
+The 评估 settings explained itself only to someone who knew the domain: rows of receiving scopes against
+sender-list membership and whether a message mentions the agent, each cell choosing 明确的请求 / 推断的候选 /
+忽略. The page now asks 谁可以派活 / 哪些消息自动接 / 哪些只记录, and keeps the cell-by-cell table folded under
+**高级：逐格准入表**. These are not two settings: both views read and write the same
+`policy.sources[<source>].admission[row][cell]` through `cellAdmission` / `withCellAdmission`, so a value the
+plain form shows is the value the table would have saved, and the gate in `src/policy.ts` is untouched.
+
+Which group a question belongs to is derived rather than written out — a cell that can hold an explicit request
+is a question about opening work, the rest are questions about recording, and a scope that does not receive that
+kind of message is not asked about at all. 名单里的人点了名 is a fixed line, because no setting makes it weaker.
+The recording group names the current accept mode, since whether a recorded candidate becomes a Ticket is the
+mode's decision, not the table's.
+
+### Changed — the judgments that hold it together
+
+`docs/022` §12 fixes what counts as proof: the group split is asserted as a set difference over the cells a
+scope can receive, a choice round-trips in both directions (form writes → table reads back, table writes → form
+moves), and a scope receiving nothing must not be offered a question about it. `docs/005` describes the groups
+where the table used to be described. Every existing panel case was kept; three selectors changed because fields
+moved into sections and the table left the default screen, and the collapse is now asserted instead of assumed.
+
 ## [0.3.0] — 2026-11-06
 
 Runs on DSH 0.2.1 and 0.2.2, installs from one tarball, and no longer needs a second program or a second
