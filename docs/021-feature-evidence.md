@@ -212,6 +212,22 @@ dsh plugin --profile <name> add "file:<abs>/dist/dsh-superagent-0.3.0.tgz"
 
 **两个自己踩的坑（写进脚本的注释里）**：`execFileSync('pnpm.cmd', …)` 在 Windows 上直接 `EINVAL`（Node 对 `.cmd` 的 spawn 加固），必须经 shell 调用；`Find-Tool 'tar.exe'` 会先命中 Git 自带的 GNU tar，它把 `C:\…` 当成远程主机（`Cannot connect to C:`），校验脚本里固定用 `%SystemRoot%\System32\tar.exe`（bsdtar）。
 
+### 2.10 历史重建（2026-11-06）
+
+| 项 | 事实 |
+|---|---|
+| 重建前 | 119 个提交；其中 85 个作者是 `windows-port <windows-port@localhost>`（Windows 层早期历史），根提交是把上游树重新提交成的 `6337fc8` |
+| 备份 | `C:\Users\Doro\APP\repository\dsh-superagent-full-20261106-201647.bundle`（`git bundle verify`：`records a complete history`，含全部分支与 tag） |
+| 重建后 | **3 个提交**：`66be2cd` 根（bundle：引擎/来源/面板/提示词 + 契约测试 + LICENSE/NOTICE + `.upstream-baseline`）、`0cbf428`（Windows 层与值守脚本）、`a4698c5`（文档） |
+| 一致性 | `git diff --summary <旧 main> <新 main>` **输出为空**——树逐字节相同，**含 `scripts/dsh-superagent` 的 `100755` 可执行位**（第一次重建丢了它，重做时用 `git update-index --chmod=+x` 修回） |
+| 基线机制 | 旧的 `upstream-base` tag 随历史一起作废；上游基线改记在仓库根 `.upstream-baseline`（一行 SHA：`8c32a9d…`），升级改为"取 diff → 按 `WINDOWS-DELTA` §3 逐处移植" |
+| 标签 | 旧 `v0.1.0`/`v0.2.0`/`v0.2.1`/`upstream-base` 本地与远端删除；新打 `v0.3.0` |
+| 远端 | `reference`（Check-mj）远端删除；`upstream`（官方）保留为只读 |
+| 代价 | 旧提交的 bisect 能力消失（由 bundle 保留）；应用侧安装副本原钉在 `116773f6…`，该 SHA 随之消失，需要按新 commit 重装 |
+
+**为什么这么做**：仓库要作为独立项目维护，而不是带着"某个移植的下家"的历史。NOTICE 里对上游与早期 Windows 层作者的署名保留——那是许可与事实，不属于历史包袱。
+
+
 
 ## 3. 补上游未做的机制（默认关闭）
 

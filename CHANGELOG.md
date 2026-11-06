@@ -12,6 +12,17 @@ product name changed to DSH-Superagent.
 Runs on DSH 0.2.1 and 0.2.2, installs from one tarball, and no longer needs a second program or a second
 GitHub account. Everything below is measured on this machine unless the text says otherwise.
 
+### Changed — an independent history, rebuilt from the same tree
+
+The history was rebuilt on 2026-11-06: 119 commits (85 of them authored by `windows-port@localhost`) became
+three, with the tree byte-identical including the executable bit on `scripts/dsh-superagent`. The upstream
+baseline moved from a tag to `.upstream-baseline`, because a rebuilt history cannot carry a tag pointing at
+an upstream commit, and upgrades became "diff upstream against that SHA and port by hand" (WINDOWS-DELTA §5).
+Old tags were removed locally and on the remote, `reference` was dropped, and `v0.3.0` is the first tag on
+the new history. A full bundle of the previous history is kept outside the repository
+(`dsh-superagent-full-20261106-201647.bundle`). NOTICE keeps the credit to upstream and to the author whose
+work originated parts of the Windows layer - that is attribution, not lineage.
+
 ### Added — DSH 0.2.2 compatibility
 
 Checked against the real `@deepseek-ai/dsh@0.2.2-rc.1`, not inferred: 0.2.2 removed
