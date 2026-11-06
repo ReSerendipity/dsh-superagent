@@ -8,7 +8,7 @@ import { sourceSkills } from './context.ts'
 import type { ModelCatalog } from '@deepseek-ai/dsh-api-session-controller/types'
 import { PromptConflict, SKILL_NAME, SKILL_PREFIX, TEAM_SECTIONS, builtInBase, builtInParts, defaultPrompts, savePrompts, type Prompts }
   from './prompts.ts'
-import { instancesOf, policyVersion } from '../policy.ts'
+import { policyVersion } from '../policy.ts'
 import { inboxDir } from '../sources/inbox.ts'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -199,13 +199,13 @@ function routes(runtime: HttpHost): Routes {
     // the Source's next poll turns it into a Trigger, and the reply lands in done/ like any other Mode A ticket.
     'POST tickets': async ({ body }) => {
       const request = z.object({ title: z.string().trim().min(1).max(200), body: z.string().max(20_000).optional() }).parse(await body())
-      const settings = store.settings()
-      const [instance] = instancesOf(settings, 'inbox')
-      const source = instance ? settings.sources[instance] : undefined
-      if (!instance || !source || source.enabled === false) {
+      // The inbox Source is usually enabled by the profile's bundle entry rather than by a stored settings block, so
+      // ask the registry for installed instances instead of reading `settings.sources`.
+      const inbox = runtime.sources.instances().find(instance => (instance.kind ?? instance.id) === 'inbox' && instance.enabled)
+      if (!inbox) {
         throw new RouteError(400, 'This deployment has no enabled local inbox Source. Turn it on under Settings → Source, or ask on GitHub instead.')
       }
-      const config = (source.config ?? {}) as { inboxDir?: string; actor?: string; pollSeconds?: number }
+      const config = (inbox.config ?? {}) as { inboxDir?: string; actor?: string; pollSeconds?: number }
       const root = inboxDir({ stateDir: runtime.machine.stateDir }, { inboxDir: config.inboxDir ?? '', actor: config.actor ?? 'local', pollSeconds: config.pollSeconds ?? 10 })
       mkdirSync(root, { recursive: true })
       const now = new Date()
