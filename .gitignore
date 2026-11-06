@@ -1,0 +1,16 @@
+node_modules/
+# lib/ is committed: a git install of this bundle needs the built artifacts.
+.artifacts/
+.env
+coverage/
+
+# Windows desktop application: build outputs and local state, not sources.
+windows-app/Superagent/
+windows-app/verification/
+windows-app/node_modules/
+
+# vitest JSON reporter output
+results.json
+
+# Plugin tarballs built by pnpm pack:plugin (artifacts, not sources).
+dist/
