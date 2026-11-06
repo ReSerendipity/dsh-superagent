@@ -182,6 +182,7 @@ tests/           单元与面板测试（文档与代码一致性也在其中）
 | [`docs/021`](docs/021-feature-evidence.md) | 功能 ↔ 代码 ↔ 测试 ↔ 实测证据对照（发布前的自我审查） |
 | [`docs/022`](docs/022-acceptance-criteria.md) | 阶段验收细则：前置断言 → 操作 → 后置判据，收口时逐条给证据 |
 | [`docs/023`](docs/023-competitive-matrix.md) | 同类项目功能矩阵（2026-11-06 源码级实测）与差异化结论 |
+| [`docs/024`](docs/024-community-sources.md) | 社区 Source 的接缝现状（含一次失败尝试）与面板/CLI 诊断分工 |
 
 ## 常见问题
 
