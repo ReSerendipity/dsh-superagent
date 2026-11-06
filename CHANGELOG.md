@@ -24,6 +24,17 @@ kind of message is not asked about at all. 名单里的人点了名 is a fixed l
 The recording group names the current accept mode, since whether a recorded candidate becomes a Ticket is the
 mode's decision, not the table's.
 
+### Fixed — the build now carries its own dependencies
+
+Installing the plugin from a local directory in DeepSeek Harness records a `link:` dependency, and pnpm installs no
+dependencies for a linked package: activation failed on `proper-lockfile`, and after that was worked around by hand,
+on `zod`. `lib` is now self-contained — `zod` and `proper-lockfile` (with its three) are bundled and the package has
+no install-time dependencies left — so the git address, the tarball and the local directory all start the same way.
+The cost is measured: `lib` goes from 1,137,581 to 1,418,235 bytes (+24.7%), `index.js` from 476 to 519 kB (gzip 136
+to 145 kB). `tests/release-invariants.spec.ts` scans every built file and allows only the host's own packages, node
+builtins taken from `node:module` rather than a typed-out list, and React for the panel bundle, with both a positive
+and a negative control.
+
 ### Changed — the judgments that hold it together
 
 `docs/022` §12 fixes what counts as proof: the group split is asserted as a set difference over the cells a

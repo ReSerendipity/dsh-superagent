@@ -2,8 +2,10 @@
 //
 // Attribution is a hard requirement of this adaptation, and the repository is public: upstream and its licence must stay
 // visible, and no credential may ever land in a tracked file. These checks run with the normal test suite so a release
-// cannot quietly lose either.
-import { existsSync, readFileSync } from 'node:fs'
+// cannot quietly lose either. The built `lib` is checked the same way because an install route can lose it silently: a
+// plugin installed as a linked directory is given no dependencies, so anything left outside the bundle fails to load.
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { builtinModules } from 'node:module'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
 
@@ -75,4 +77,41 @@ it('never trades in a credential', () => {
     for (const pattern of suspicious) if (pattern.test(text)) offenders.push(relative)
   }
   expect(offenders).toEqual([])
+})
+
+const HOST_PACKAGE = /^@deepseek-ai\//
+// The panel bundle runs in the renderer, where the application already provides React.
+const PANEL_PACKAGES = new Set(['react', 'react-dom'])
+const BUILTINS = new Set(builtinModules.flatMap(name => [name, `node:${name}`]))
+/** A specifier without its subpath, so `node:fs/promises` and `@scope/pkg/x` compare against their package. */
+const packageOf = (id: string): string => {
+  const cut = id.indexOf('/', id.startsWith('@') ? id.indexOf('/') + 1 : 0)
+  return cut < 0 ? id : id.slice(0, cut)
+}
+
+/** The bare specifiers a built file asks for from outside - what some runtime would have to resolve. */
+function externalIds(source: string): string[] {
+  const found = new Set<string>()
+  for (const pattern of [/from\s*['"]([^'".][^'"]*)['"]/g, /import\s*\(\s*['"]([^'".][^'"]*)['"]\s*\)/g, /require\s*\(\s*['"]([^'".][^'"]*)['"]\s*\)/g, /import\s+['"]([^'".][^'"]*)['"]/g])
+    for (const match of source.matchAll(pattern)) found.add(match[1]!)
+  return [...found].sort()
+}
+const unresolved = (name: string, source: string): string[] => externalIds(source).filter(id =>
+  !HOST_PACKAGE.test(id) && !BUILTINS.has(packageOf(id)) && !(name === 'client.js' && PANEL_PACKAGES.has(packageOf(id))))
+
+it('ships a build that resolves nothing beyond the host, node builtins and itself', () => {
+  const files = readdirSync(join(ROOT, 'lib')).filter(name => name.endsWith('.js'))
+  // An empty lib is not a pass: the build has to have run.
+  expect(files.length).toBeGreaterThan(0)
+  expect(files.filter(name => unresolved(name, read(join('lib', name))).length)).toEqual([])
+  // The scanner is the gate, so prove it sees the two packages this replaced rather than passing by blindness.
+  expect(unresolved('index.js', 'import { z } from "zod"\nimport lockfile from "proper-lockfile"')).toEqual(['proper-lockfile', 'zod'])
+  // What the host really does provide must not be flagged, and the React allowance must not leak to the node bundle.
+  expect(unresolved('index.js', 'import { a } from "@deepseek-ai/cordis"\nimport fs from "node:fs/promises"')).toEqual([])
+  expect(unresolved('client.js', 'require("react/jsx-runtime")')).toEqual([])
+  expect(unresolved('index.js', 'require("react/jsx-runtime")')).toEqual(['react/jsx-runtime'])
+  // Nothing is left to install for them either, which is what makes a linked local directory work at all.
+  const pkg = JSON.parse(read('package.json'))
+  expect(pkg.dependencies ?? {}).toEqual({})
+  expect(Object.keys(pkg.devDependencies)).toEqual(expect.arrayContaining(['zod', 'proper-lockfile']))
 })

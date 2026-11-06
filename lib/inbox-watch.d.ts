@@ -1,14 +1,13 @@
-import { U as Trigger, l as OutboundMessage } from "./intake-Bcfshkq-.js";
-import { n as SourceKind, r as SourceContext, t as DeliveredMessage } from "./kind-BAuqLw_M.js";
+import { C as ZodObject, D as output, S as ZodNumber, T as ZodString, b as ZodDefault, k as $strict, n as SourceKind, r as SourceContext, t as DeliveredMessage } from "./kind-BcInLoDA.js";
+import { U as Trigger, l as OutboundMessage } from "./intake-TNIkqilh.js";
 import { Context } from "@deepseek-ai/cordis";
-import { z } from "zod";
 //#region src/sources/inbox.d.ts
-declare const InboxConfigSchema: z.ZodObject<{
-  inboxDir: z.ZodDefault<z.ZodString>;
-  actor: z.ZodDefault<z.ZodString>;
-  pollSeconds: z.ZodDefault<z.ZodNumber>;
-}, z.core.$strict>;
-type InboxConfig = z.infer<typeof InboxConfigSchema>;
+declare const InboxConfigSchema: ZodObject<{
+  inboxDir: ZodDefault<ZodString>;
+  actor: ZodDefault<ZodString>;
+  pollSeconds: ZodDefault<ZodNumber>;
+}, $strict>;
+type InboxConfig = output<typeof InboxConfigSchema>;
 /** The inbox root: the configured absolute directory, or `<stateDir>/inbox` when unset. */
 declare function inboxDir(deployment: {
   stateDir: string;

@@ -244,10 +244,14 @@ dsh plugin --profile <name> add "file:<abs>/dist/dsh-superagent-0.3.0.tgz"
 | 目视 | 设置 → 评估 → 在各来源上：GitHub 页三组标题齐（谁可以派活 1 / 哪些消息自动接 0 / 哪些消息只记录 0），固定行「名单里的人点了名 → 自动接」无开关，三个「名单外的人点了名」各给 自动接/只记录/不理会；**本地收件目录页** record 组有两条且**只给 只记录/不理会**（未点名的消息不可能成为明确的请求），计数 1，与默认值 `listedUnaddressed: inferred` 一致；「高级：逐格准入表」默认收起 |
 | 交叉回读 | 选「自动接」→ 警告图标当场出现、计数 0→1 → 保存（toast「已保存」）。独立读 `GET settings`：`sources.github.admission = { issues: { unlistedAddressed: "explicit" } }`，`policyVersion` `729567b9… → 6d0347f3…`；展开高级，同一格 `<select>` 显示「明确的请求」。**还原**后 UI 未刷新页面就跟着变回「不理会 / 忽略」、计数回 0——证明表单读的是存储而不是本地草稿 |
 | 还原 | `PUT settings/policy`（`admission: {}`）后 `policyVersion` 回到 **`729567b92b613b92de531d6b8dda8718`**，与开工前**逐字符相同**；块 revision 3→4（多一条保存历史，属预期）。规则数组未变 `[[copy,true],[visual,true]]` |
-| 现场残留 | desktop profile 现在钉的是 `link:C:\Users\Doro\APP\repository\dsh-superagent-0.4.0\package`，**不再是 `git+…#af55018`**；改前的 `package.json`/`pnpm-lock.yaml`/`cordis.patch.yml` 备份在 `C:\Users\Doro\.dsh\profiles\_backup_superagent_pre040_20261106-221801\` |
-| 未做 | 暗色主题未单独截图（新增样式只用 `var(--dsw-alias-*)` 令牌，无写死颜色）；`file:` 装法（非 `link:`）未测——应用的入口只有「本地目录」 |
+| 坑 2（竞态） | 卸载→重装的间隙里，pnpm 清掉旧 `link:` 依赖时**顺着符号链接删进了目标目录**：`dsh-superagent-0.4.0\package\node_modules`（我手工塞进去的两个依赖）整体消失，而应用此刻仍按旧链接尝试启用，于是报 `Cannot find package 'zod' imported from …\package\lib\poll-BTClQOK4.js`。**教训**：`link:` 的目录不是副本，别把它当可丢弃的临时安装介质；这条错误不是产品缺陷，是我选的路线带来的 |
+| 换回原路 | 卸载 → 插件页填 `git+https://github.com/ReSerendipity/dsh-superagent.git#f949ba4a…`（引导写明「填 `dsh plugin add` 之后的部分」，`.tgz` 路径**不被接受**，只收目录）→ 菜单「应用 → 退出」+ 确认框「退出」→ 重开。回读：`dependencies`/`bundles`/`pnpm-lock.yaml` 的 `resolution: {commit: f949ba4a…}` 三处齐；安装副本 `lib/index.js` sha256 前 16 位 `9c8cd0b7dff3d41d` 与 `git show f949ba4:lib/index.js` **相同**；`GET state` 12 部件全 ready、两来源 ready、`setup.problem=null`；面板 DOM 里版本串 `DSH-Superagent v0.4.0` |
+| 现场残留 | 改前的 `package.json`/`pnpm-lock.yaml`/`cordis.patch.yml` 备份在 `C:\Users\Doro\.dsh\profiles\_backup_superagent_pre040_20261106-221801\`；解包目录 `dsh-superagent-0.4.0\` 仍在磁盘上（已不被 profile 引用，可删） |
+| 未做 | 暗色主题未单独截图（新增样式只用 `var(--dsw-alias-*)` 令牌，无写死颜色）；应用内 `file:` tarball 装法未测——插件页唯一的本地入口是目录 |
 
-**这一节推翻的话**：`docs/020`/`README` 里"一条命令装 tarball"指的是**命令行 profile**（`dsh plugin add file:…tgz`）；官方应用的插件页走的是 `link:` 目录，**不自带依赖**。要在应用里用本地包，要么先在该目录 `pnpm install`，要么按原路用 GitHub 地址 + 完整 commit。
+**修法（PE-6）**：`tsdown` 用 `deps.alwaysBundle` 把 `zod` 与 `proper-lockfile`（连同 `graceful-fs`/`retry`/`signal-exit`）打进 `lib`，`package.json` 的安装期依赖清空——于是 `link:`/`file:`/git 三条路都不再需要谁来装依赖。代价实测：`lib` 合计 `1,137,581 → 1,418,235 B`（+24.7%），`index.js` 476.43→519.43 kB（gzip 135.85→145.16 kB）。守卫是 `tests/release-invariants.spec.ts` 里那条扫描：外部说明符只允许 `@deepseek-ai/*`、`node:module.builtinModules`（取自 Node 自身，不是手抄表——第一版手抄就漏了 `sqlite`）与仅对 `client.js` 放行的 react 家族，正反控都写成了断言。
+
+**这一节推翻的话**：先前写的"官方应用的插件页走 `link:` 目录，不自带依赖"在 0.3.0 是对的，0.4.0 起作废——依赖已经在产物里；`docs/020`/`README` 的"一条命令安装"从此对命令行 profile 与应用插件页同时成立。
 
 
 ## 3. 补上游未做的机制（默认关闭）

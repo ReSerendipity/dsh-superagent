@@ -401,10 +401,10 @@ gh --version                                                       # 2.48 以上
    ```
    https://github.com/ReSerendipity/dsh-superagent#<完整 40 位 commit>
    ```
-   这个框接受 **npm 包名 / GitHub 仓库地址 / 本地目录路径**三种。填本地目录会被写成 `link:<目录>`，profile 从此依赖那个目录一直存在；要自包含副本就用仓库地址。「安装源」下拉对 git 地址无效（代码与文案都写明 GitHub 地址和 `.tgz` 直链不经过安装源）。
+   这个框接受 **npm 包名 / GitHub 仓库地址 / 本地目录路径**三种。填本地目录会被写成 `link:<目录>`，profile 从此依赖那个目录一直存在；要自包含副本就用仓库地址。「安装源」下拉对 git 地址无效（代码与文案都写明 GitHub 地址和 `.tgz` 直链不经过安装源）。**0.4.0 起三条路都能直接跑**：`lib` 已经把 `zod` 与 `proper-lockfile` 打进产物，`link:` 那种「不给被链目录装依赖」的行为不再影响能否启动（此前的坑见 `docs/021` §2.11）。
 
    **不想每次拉 git 的话**：`pnpm pack:plugin` 产出 `dist\dsh-superagent-<version>.tgz`，把**这个文件的绝对路径**填进同一个框即可（应用按 tarball 处理，不依赖网络也不依赖仓库）。本机验证过 `dsh plugin … add "file:<abs>.tgz"` 这条等价命令的落盘形态与启动，见 `docs/021` §2.9。
-2. 点「安装」。本机装完后的落盘形态（逐项核对过）：`dependencies` 多一条 `dsh-superagent: git+https://…#<sha>`；`dsh.profile.bundles` 末尾追加 `dsh-superagent`；`node_modules\dsh-superagent\` 是 `LICENSE/README.md/cordis.patch.yml/lib/locale/package.json/prompts/skills` 的自包含副本；profile 的 `node_modules` 里**没有** `@deepseek-ai\`——对等依赖仍由应用自带运行时提供，只有 `proper-lockfile`/`zod`（及前者的三个传递依赖）落了进来。
+2. 点「安装」。本机装完后的落盘形态（逐项核对过）：`dependencies` 多一条 `dsh-superagent: git+https://…#<sha>`；`dsh.profile.bundles` 末尾追加 `dsh-superagent`；`node_modules\dsh-superagent\` 是 `LICENSE/README.md/cordis.patch.yml/lib/locale/package.json/prompts/skills` 的自包含副本；profile 的 `node_modules` 里**没有** `@deepseek-ai\`——对等依赖由应用自带运行时提供。0.4.0 起也**不再有** `proper-lockfile`/`zod`：它们被打进 `lib`，插件的安装期依赖为空（`tests/release-invariants.spec.ts` 锁住这一点）。
 3. **重启应用**，补丁层与 bundle 只在启动时读。注意走菜单「应用 → 退出」再打开：**关窗口不算**，这应用会缩进托盘。
 4. 往 `profiles\desktop\cordis.patch.yml` 追加两条（缺第一条主页件直接「异常」）：
    ```yaml
