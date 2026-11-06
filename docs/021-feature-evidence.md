@@ -1,0 +1,363 @@
+# 021 功能 ↔ 代码 ↔ 测试 ↔ 实测证据
+
+> 发布前给自己的最后一道检查：**宣传里说的每一项，都要能在代码、测试或真实运行记录里找到对应证据**。
+> 这张表也方便别人审查："你说它能做 X，我怎么自己验一遍"。
+>
+> 证据类型：**单测**＝自动化测试；**实测**＝本机真实运行（日志/面板/数据库可查）；**契约**＝由测试锁定的不变量。
+
+## 1. 核心工作流
+
+| 声称的能力 | 代码 | 证据 |
+|---|---|---|
+| 监听一个 GitHub 仓库，把获授权请求变成工单 | `src/sources/github.ts`、`src/admission.ts` | 单测：`tests/sources.spec.ts`、`tests/policy.spec.ts`；实测：触发/决策/工单记录 |
+| 单人单账号派单（Mode A：本地收件目录） | `src/sources/inbox.ts`、`tests/inbox.spec.ts` | 单测：`tests/inbox.spec.ts`（12）；契约：`tests/bundle-patch.spec.ts` 含 inbox 插入项；实测：见本文件 §1.1 |
+| 程序层过滤 + 语义层评估两级 | `src/admission.ts`、`src/app/assessment.ts` | 单测：`tests/assessment*.spec.ts`、`tests/policy.spec.ts` |
+| 工单在独立 Session 执行并回贴原处 | `src/executor/dsh.ts`、`src/app/outbox.ts` | 单测：`tests/executor*.spec.ts`、`tests/outbox*.spec.ts`；实测：一次完整工单从触发到 PR |
+| 面板可见触发/评估/执行/回复 | `src/client/*`、`src/app/http.ts` | 单测：`tests/panel-*.spec.tsx`；实测：`GET /orchestrator/api/{state,sources,settings,overview}` 均 200 |
+
+### 1.1 Mode A 首单端到端（本机实跑，2026-11-05）
+
+> 命题：**不注册第二个 GitHub 账号也能派单并拿到交付**。这是 Mode A 分叉存在的理由，所以单独记录。
+
+| 环节 | 磁盘事实 |
+|---|---|
+| 投放 | 工单文件写入 `<stateDir>\inbox\`（默认 `inbox/`，`done/` 为归档区）；面板健康项 `inbox` = `ready`，形如 `0 files, N archived, 0 failed` |
+| 收录 → 工单 | Trigger 建立 → 决策 `accept / explicit` → Ticket；`GET /orchestrator/api/state` 的 `setup.accounts.repository` 指向试验仓 |
+| 确认回信 | `<stateDir>\inbox\done\<file>.reply.md` 出现 `**acknowledgement · <ISO> · <file>**` 段，逐条复述任务与完成判据 |
+| 干活目录 | `prepare` 走本地 worktree（不联网 clone），工作树落在 `<stateDir>\work\<ticket-name>-<id>`，分支 `agent/<工单短名>` |
+| 交付 | 同一 `.reply.md` 追加 `**reply · <ISO> · <file>**` 段，三项检查（分支名 / `git log --oneline -1` / 目录第一层）各自带非空输出，末行「链路验证通过」 |
+| 零副作用 | 工作区无改动、未提交、未 push、未开 PR；远端只有 `origin/main` |
+| 失败也是证据 | 额度未恢复时同一链路停在 `Assessment timed out`，被值守如实记成 `evals` 部件 `error` 并告警一次——不是误判成进程故障 |
+
+复现：把只读任务写成 `.md` 丢进 `<stateDir>\inbox\`，一分钟内看 `done\<file>.reply.md`；健康面 `GET /orchestrator/api/state` 的 `health.inbox`。
+
+### 1.2 Mode A 写链路端到端（本机实跑，2026-11-05，里程碑 M2）
+
+> 命题：**收件目录派单也能走完整写链路**——改动、提交、推送、开 PR、回信带证据，且**不需要第二个 GitHub 账号、不需要任何新代码**。
+
+| 环节 | 磁盘 / API 事实 |
+|---|---|
+| 投放与收录 | `mode-a-write-ticket.md` 移入 `done\`；确认回信 `2026-11-05T09:43:35Z` 准确复述 5 项判据与禁止边界 |
+| 工作树 | `<stateDir>\work\mode-a-write-verify-9c63774afbb6`，分支 `agent/mode-a-write-verify-9c63774afbb6`，由本地基座 `git worktree add` 建立（prepare 全程不联网） |
+| 提交 | `f09c0a1 docs(readme): append Mode A write-path verification section (mode-a-write-verify-9c63774afbb6)`，含 `Signed-off-by:`（DCO） |
+| 改动范围 | `git diff --name-only main...HEAD` **恰好只有** `README.md` |
+| 推送 | `origin/agent/mode-a-write-verify-9c63774afbb6` 存在；`origin/main` 仍是 1 个提交 `2c25548`，未被污染 |
+| PR | [#1](https://github.com/ReSerendipity/superagent-demo/pull/1)：`state=OPEN`、`baseRefName=main`、`headRefName=agent/mode-a-write-verify-9c63774afbb6`、`author=ReSerendipity`、`autoMergeRequest=null`、`mergeable=MERGEABLE`、1 个提交 |
+| 交付 | 回信 `2026-11-05T09:53:16Z`（约 10 分钟），末行「Mode A 写链路验证通过」并给出 PR 编号与 URL |
+| 智能体身份 | `GH_CONFIG_DIR=<stateDir>\gh-config` 下 `gh api user --jq .login` = `ReSerendipity`，**与仓主同一账号**——Mode A 的定义性属性，此处为直接证据 |
+
+**这条链路今天才成立的原因不是代码**：`src/app/execution-environment.ts` 的 `environmentOf()` 遍历**所有已启用的 Source**而不是工单来源，所以只要 GitHub Source 处于启用状态，`DSH_SUPERAGENT_GITHUB_REPOSITORY / _ACCOUNT / _COMMIT_EMAIL` 就在 inbox 工单的 worker 环境里；`prompts/work.md` 又规定"没有 PR 的代码改动不算 ready"。缺的从来是实测与判据。
+
+**实测暴露的一个真实缺陷**：回信**没有**按工单要求逐项给出命令与输出，而是写"完整证据在工单内部报告"。live 提示词的纪律段落本来就有"证据必须可复核、不得只靠自己的总结"，这属于**违反既有规则**而非缺规则——但规则没写"证据必须落在哪"。Mode A 下 `done\<file>.reply.md` 是唯一持久载体，内部报告随会话结束即不可读，所以证据一旦不进回信就等于审计链断裂。已作为 revision 4 追加一条（见 §3.2）。
+
+
+## 2. 桌面应用（Windows 适配层的核心）
+
+本节原先所有"实测"都出自移植负责人（Check-mj）的机器，而且那一次是在**受限令牌**下做的（`DSH_HOME` 与 `SUPERAGENT_STATE_DIR` 指向临时目录，见原 §12.2 第一条）。2026-11-06 本机重做了一遍：**自己构建 → 自己安装 → 正常用户双击路径首跑**，因此下面分成三张表：本轮亲测、本轮推翻的旧声称、本轮没跑只能继续引用的旧记录。
+
+判据口径：本轮的原始载体是 `<userData>\app.log`（本机第一份，6.8 KB）与安装根目录本身，命令与输出抄录在下面，任何人在同一台机器上可复跑。
+
+### 2.1 本轮亲测（版本 0.2.1，2026-11-06）
+
+| 声称的能力 | 代码 | 本轮实测证据 |
+|---|---|---|
+| 构建只需要 Node | `windows-app/build-portable.js` | `node build-portable.js` → `windows-app\Superagent\`（368 MB，`Superagent.exe` 246 302 208 字节）。前置坑：`npm install` 1 秒结束且不下载 Electron 二进制，必须 `set ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/` 后补跑 `node node_modules\electron\install.js` |
+| 双击即用：外壳自己拉起后端 | `main.js`（`startBackend`） | `[backend] start: "C:\Program Files\nodejs\node.exe" …\@deepseek-ai\dsh\lib\bin.js --profile superagent --patch <userData>\runtime.patch.yml --no-open` → `[backend] pid 16412` → `[ready] backend URL: http://127.0.0.1:13393/ (10379ms)` |
+| 正常用户路径能落到真实 `%USERPROFILE%\.dsh` | `main.js`（userData 解析） | `[app] userData: C:\Users\Doro\AppData\Roaming\Superagent`；本轮**未**设 `DSH_HOME`/`SUPERAGENT_STATE_DIR`；全程无 EPERM，日志里没有任何错误行 |
+| 面板真的渲染（不是白屏） | `main.js`（`watchForBlankPage`、`document.title` 探针） | 先 `[ui] document.title: DSH-Superagent`（内置加载页），`[ready]` 后 `[ui] did-finish-load: http://127.0.0.1:13393/` → `[ui] document.title: DeepSeek Harness` |
+| 后端起来即已配置完成、健康全项就绪 | `src/app/setup.ts`、`src/app/health.ts` | 应用拉起的那个后端：`GET /orchestrator/api/state`（带 `x-orchestrator-request: 1`）**HTTP 200**、`setup.problem = null`、`paused = false`、`masterId = orchestrator-ffd54f60a990649cfe378b57447f4fca`、`load = {"running":0,"queued":0,"maxWorkers":3}`；**12 个 health 部件逐个 ready**：`runtime`（Orchestrator is ready）、`relay`/`notice`/`launch`/`delivery`/`assessment`/`reply`（Nothing waiting）、`evals`（No unavailable Eval in the last hour）、`models`（No managed Session is waiting on a model budget retry）、`router`（one Router Session）、`inbox`（0 files, 0 archived, 0 failed）、`github`（0 notifications; next poll ≥ 60s） |
+| 后端 `cwd` 由安装记录解析 | `install.ps1` 写 `config\paths.json`，`main.js` 读 | `[backend] cwd: C:\Users\Doro\APP\repository\dsh-superagent`（搬家后的新位置，见 CHANGELOG 0.2.1）；`paths.json` 无 BOM，三键齐全 `{"checkout","installRoot","installed":"2026-11-06T12:03:53.4295515+08:00"}` |
+| 端口由应用覆盖成 OS 分配 | `runtime.patch.yml`（`port: 0`） | 本轮实际端口 **13393**；`3082` 无监听（CLI 后端已先停，见下条）；overlay 首行写明 `# Generated by Superagent desktop — DO NOT EDIT.` |
+| 一个 `stateDir` 只允许一个后端 | `src/infra/environment.ts` 侧的单实例锁 | 先 `stop` CLI 后端才启动应用；`<stateDir>.lock` 在应用运行期存在（`C:\Users\Doro\.dsh\state\superagent.lock`） |
+| 启动期先探孤儿后端 | `main.js`（orphan 探测） | `[health] no orphan backend found`（CLI 已停，所以确实没有可收养的），随后自建新后端 |
+| 安装器可重复执行 | `windows-app\install.cmd` → `install.ps1` | `install.cmd -Force` 退出码 0；安装根 `%LOCALAPPDATA%\Programs\Superagent` 存在，**368 MB**（与构建产物同尺寸），`resources\` 266 KB |
+| 快捷方式 | `install.ps1` 的 `$links` | 两处都在，文件名是 **`DSH-Superagent.lnk`**：`C:\Users\Doro\Desktop\DSH-Superagent.lnk` 与 `%APPDATA%\Microsoft\Windows\Start Menu\Programs\DSH-Superagent\DSH-Superagent.lnk`；读回 Target=`…\Programs\Superagent\Superagent.exe`、Arguments=`--no-sandbox --disable-gpu`、WorkingDirectory=安装根 |
+| preflight 找工具 | `main.js`（`resolveCliTools`，注释即"bundled tools, then PATH, then the standard locations"） | `[preflight] git: C:\Program Files\Git\cmd (known path)`、`gh: C:\Users\Doro\gh-cli\bin (where gh)`、`pwsh: C:\Program Files\PowerShell\7 (where pwsh)`、`worker git transport: HTTPS (default)`、`integrity level: unknown` |
+
+### 2.2 本轮推翻的三条旧"实测"
+
+| 旧声称（原文在 §3.6 / §12.1 / §13.1） | 本机事实 |
+|---|---|
+| 安装根 ≈500 MB，其中 `tools\` ≈133 MB（git 93 + gh 40） | 安装根 **368 MB，且没有 `tools\` 目录**；`build-portable.js` 也不生成它。旧数字来自那台机器上**人工放进**安装根的 git/gh |
+| preflight 从安装自身解析：`git: <root>\tools\git\cmd (bundled tools)` | 本机三条全部回落到系统（known path / where gh / where pwsh）。**`bundled tools` 分支本机没走过**——"内置 git / gh / PowerShell 7"目前只能引用旧机器记录，不是本轮结论 |
+| 窗口标题 `Superagent`；日志 `[ready] backend URL: http://127.0.0.1:<port>/?token=…` | 标题是 **`DSH-Superagent`**（`main.js` 的 `APP_TITLE`，且 `page-title-updated` 被 `preventDefault` 后强制改回）；`[ready]` 行**主动剥掉 query**（`url.replace(/\?.*$/, '')`，`did-finish-load` 也把 token 替成 `<redacted>`），所以应用日志里永远看不到 token——带 token 的 URL 是后端 stdout 的形状，不是这一行的形状 |
+
+### 2.3 本轮未复验、只能继续引用的旧记录
+
+| 声称的能力 | 出处 | 本轮为什么没跑 |
+|---|---|---|
+| 后端挂掉后自愈：失败页 →「重新启动后端」→ 6 秒恢复 | Check-mj 机器（受限令牌） | 恢复要**人手点失败页里的按钮**（`backendDownHtml` 只在 `state.downWin` 呈现），本轮没有把正在服务的面板后端杀掉做这个实验 |
+| 多实例：`--instance team-b` → 独立 `stateDir` | Check-mj 机器 | 会在机器上新建一个 profile 与一份 state 目录，属于持久改动，未经确认不代为创建 |
+| 装到含空格目录（`Path With Spaces`） | 移植负责人修复前后对照 | 本轮只走默认安装根，`-Root` 分支未覆盖 |
+| `pnpm release:check` 校验发布资产 digest 与安装器校验值一致 | 旧记录"12 项全绿" | 本轮实跑是 **10 passed / 3 failed**：0.2.1 的 Release 没有 `*-win-x64.zip` 资产、`install.ps1` 没有 0.2.1 的校验和条目（第三条是当时工作树未干净）。这两项本身就是 §6 的已知未完成项 |
+| `SIGTERM` 优雅退出、窗口状态落盘、应用二次启动只聚焦已有窗口 | Check-mj 机器 | 都要关掉用户面前的窗口，本轮未做 |
+| 面板渲染截图存档 | 旧记录称"截图见 `<checkout>\windows-app\verification\`" | 该目录被 `.gitignore` 忽略（`windows-app/verification/`），只存在于旧机器；本轮证据是文本日志与 API 应答，没有截图 |
+
+### 2.4 插件直接住进官方 DeepSeek Harness 应用（本机实跑，2026-11-06）
+
+上面 §2.1–§2.3 都在回答"我们自己那个外壳行不行"。这一节回答的是另一个问题：**能不能不要外壳**。结论是能，而且这才是与其他插件同位的路径。
+
+**可行性不是推断出来的**：
+
+| 依据 | 事实 |
+|---|---|
+| 官方应用加载哪个 profile | 其后端进程命令行 `…app.asar\dsh\node_modules\@deepseek-ai\dsh-desktop-host\lib\index.js  …app.asar\dsh  C:\Users\<you>\.dsh\profiles\desktop`——第三个参数就是 profile 目录，且该目录里已装着一个第三方插件 `@copylee/dsh-computer-use@0.7.3` |
+| 应用自带运行时版本 | 从 `app.asar` 里逐项读出：`@deepseek-ai/dsh-desktop-runtime @ 0.2.1-rc.5`、`dsh-base/dsh-web-app/dsh-agent/dsh-session/dsh-subprocess/dsh-client-ui-* @ 0.2.1-rc.5`、`cordis 4.0.5`、`schemastery 3.18.5`、node 24.21.0 |
+| 兼容闸门 | `dsh-app-boot` 的 `unmetRequirements` 注释即规则："An own `engines.dsh` range decides alone and peerDependencies are ignored"，且"Prereleases participate in ranges"。本插件声明 `^0.2.1-alpha.2` → `semver.satisfies('0.2.1-rc.5','^0.2.1-alpha.2') = true`（实算，不是查表）。不满足时的行为是 `skipping profile bundle <名>: <原因>`，不是崩 |
+| 客户端注入形状 | 那个能用的插件也是 `client.platform: "web"` + `client.inject: [若干 @deepseek-ai/dsh-client-*]`，与本插件同形 |
+| 安装入口 | 插件页「+ 添加插件」的文案写明接受"包名、GitHub 仓库地址或本地目录路径"；`dsh-plugin-manager` 里 `parseInstallSpec` 要求本地路径必须是绝对路径，而本地目录会被写成 `link:<目录>`（开发软链），git 地址才得到自包含副本 |
+
+**实跑记录（钉在 `db1175929bd1fcc96b4eaa408271853267ed8cd1`）**：
+
+1. 装完 profile 的落盘形态逐项核对：`dependencies` = `{"@copylee/dsh-computer-use":"^0.7.3","dsh-superagent":"git+https://github.com/ReSerendipity/dsh-superagent.git#db11759…"}`；`dsh.profile.bundles` 末尾追加 `dsh-superagent`；`node_modules\dsh-superagent\` 含 `LICENSE README.md cordis.patch.yml lib locale package.json prompts skills`（版本 0.2.1，`prompts/team/*.md` 三节都带 `VERIFICATION-DISCIPLINE-V1`，`lib/client.js` 归属串是本构建）；**profile 的 `node_modules` 里没有 `@deepseek-ai\`**——对等依赖仍由应用运行时提供，只落了 `zod`、`proper-lockfile` 及其传递依赖 `graceful-fs/retry/signal-exit`。
+2. 第一次重启后主页件 **异常**、`github-watch` 等待依赖。原因不是兼容性：`stateDir` 在插件配置 schema 里是 `.required()`，而 bundle 默认补丁层故意不含它，desktop profile 的补丁层当时还没有 `dsh-superagent` 这一条。补 `stateDir` + `dsh-superagent-inbox disabled: false` 后再重启，组件页变成 **`共 6 个 · 5 运行中 · 1 已停用`**（`DSH-Superagent` 运行中、`github-watch` 运行中、`inbox-watch` 运行中、两个 Agent 预设运行中，唯一 `已关闭` 是 `feishu-watch`——本机没有飞书机器人，符合预期）；侧栏出现「DSH-Superagent」页（介绍/概览/来源/触发/评估/执行/设置 七个标签齐），来源页 **GitHub 运行中 / 本地收件目录 运行中（24 小时到达 4）**。
+3. 端到端：往 `~/.dsh/state/superagent/inbox` 投一张只读工单 `in-app-mode-a-check.md` → 1 分 45 秒后回信落 `done\…reply.md`（2 957 字节），四项各带命令原文 + 非空输出 + 退出码，并且**主动拒绝**了 `echo` 那个只进提示词的变量、给空输出补了非空旁证、如实报告了"本地比 origin 多 2 个提交"。操作者侧独立复验全部相符：HEAD `97fb44b`、`git status --porcelain` 空、`git branch -a` 里**没有任何 `agent/in-app-*` 分支**（远端仍只有 `origin/main`）、`worker-bin\gh.cmd` 的时间戳 16:05 正是应用侧后端启动那一刻重写的垫片。
+4. **同一张工单的回信里出现了两个 `reply` 段——已定性，是缺陷，不是去重失效。**取证三步：
+
+   - `src/sources/inbox.ts:69` 的写入格式是 `**${kind} · ${new Date().toISOString()} · **`，`toISOString()` 必带毫秒。回信里 ack 是 `08:06:57.791Z`、第二个 reply 是 `08:09:40.996Z`（都带毫秒），而**第一个 reply 是 `08:08:42Z`，没有毫秒**——它不是这行代码写的。
+   - 只读打开 `orchestrator.sqlite` 查 `outbox` 表：`3b051e5d…`（ack）**在**、`05b57f75…`（第二个 reply）**在**、`5e2a7c91…`（第一个 reply，就是那份逐项带命令与非空输出的详版）**不在**。
+   - 去重本身没坏：`replies.ts:79` 是 `key('reply', triggerId ?? ticketId, request.text)`，回复 id 把正文算进去了，两次文本不同自然得到两个 id。
+
+   结论：**worker 自己把详版直接写进了 `done\…reply.md`，投递管线随后只投递了一份压缩复述**。它能这么做是因为两件事叠加——`inbox.ts` 的 environment 段把 `DSH_SUPERAGENT_INBOX_FILE`（任务文件名）交给 worker，而 `prompts/team/delivery.md:34` 写着"Evidence goes in the delivered message itself - for an inbox ticket **that is the reply file under done/**"，路径就是 `done/<文件名>.reply.md`，worker 手里又有文件写入工具。
+
+   所以这是**我在 0.2.1 发出去的那句纪律文本自己造的漏洞**：它把"交付消息"和"交付消息落盘的那个文件"当成同一件事，等于授权 worker 绕过 Channel 直接改交付记录。后果有两条，都不轻：持久记录里混进了从未投递的内容；而按 `done/*.reply.md` 做审计的人会以为那份详版就是交付出去的东西。**判据脚本已落地并做了阳性对照**：`scripts/a9-check.js` 只读打开 `orchestrator.sqlite`，把 `inbox\done\*.reply.md` 里每个 `<!-- msg:X -->` 与 `outbox` 表对账，有孤儿即退出码 **1**（实测 `exit=1`）。首轮全量结果：`outbox rows: 13`、`reply files: 7`、`markers: 15`、**孤儿 2 个**——除本节的 `in-app-mode-a-check.md :: 5e2a7c91…`（08:08，排在 08:09 的投递**之前**），还有一个我今天之前没注意到的 **`post-move-check.md :: 10bd5853…`**（03:26:40 无毫秒，排在已投递的 03:23:46.484Z **之后**）。
+
+这条第二例把结论收紧了两层：① 它发生在**独立 profile** 上，与寄住官方应用无关，不是路径特有的；② 两例的共同签名都是"时间戳无毫秒 + `outbox` 无行"，即都不是 `inbox.ts:69` 写的。因此**措辞修复只消除了"邀请"，没有消除"能力"**——worker 只要有文件写入工具就仍能改交付记录。真正的机械防线候选是把回信文件从"追加日志"改成"由 `outbox` 行重建的投影"（下次投递即覆盖外来段落），代价是 worker 自写的内容会消失——那正是目的。这属于产品决策，未动，列在下面的待选里。
+
+
+**命令行装不进去**（别再试）：`dsh plugin --profile desktop add …` 报 `profile "desktop" is managed exclusively by the Electron application`。插件页是唯一入口。
+
+**用电脑控制驱动这个对话框撞到的两件事**：`安装` 按钮那块屏幕区域被别的 topmost 窗口盖住时，点击被判定"落在目标窗口外或被遮挡"而拒绝，而截图仍能显示按钮（采集支持遮挡窗口）——本轮因此停在"由人点这一下"；以及那个输入框是受控组件，`SetValue` 写进去应用不采纳，必须真实键入。两条都写进了 `WINDOWS-SETUP` §3.8。
+
+**代价（选这条就要接受）**：GitHub 轮询改由日常应用发起，应用退出即停，§3.1 的值守循环管不到它（它管的是 CLI 路径那份后端）；外壳那套诊断面（preflight 横幅、`app.log`、失败页「重新启动后端」、`--instance` 多实例）随外壳一起不再存在；应用升级后兼容性要重核一次，钉 commit 的 git 安装不会自动跟进。
+
+
+### 2.5 外壳退役（2026-11-06，本机）
+
+日常路径改成 §2.4 之后，自带外壳在这台机器上被清掉：安装根 `%LOCALAPPDATA%\Programs\Superagent`（368 MB）与构建产物 `windows-app\Superagent\`（368 MB）删除，桌面与开始菜单的两个 `DSH-Superagent.lnk` 删除（删除前确认 0 个 `Superagent.exe` 进程，且 `git ls-files windows-app/Superagent` 为空——构建产物是 gitignore 的，不在版本控制里）。
+
+**没有删的**：`%APPDATA%\Superagent\`（`app.log` 就是 §2.1 那份证据、`watchdog\` 里是值守日志与 `last-state.json`）、`windows-app\` 全部源码与 `install.ps1`/`build-portable.js`、`node_modules\electron\dist\`（368 MB 依赖缓存，留着才能一条命令重建外壳）。
+
+**代价要说清**：§2.1 的实测从此**不可原地复跑**——复跑要先 `node build-portable.js` 重建再 `install.cmd -Force` 重装。判据 D-1…D-8（`docs/022` §9）仍然有效，但"本轮 ✅"那一列的含义变成"曾在 0.2.1 上跑通，产物已清理"。外壳独有的三项能力（preflight 横幅、失败页重启、`--instance` 多实例）现在这台机器上没有承载体。
+
+### 2.6 措辞修复的端到端验证（2026-11-06，绕开被抢走的前台）
+
+应用里那份副本仍钉在 `db11759`（改前的措辞），而重装要点两下 UI——前台被别的窗口压住，坐标点击连续被拒（z-order 实测 `Qoder CN > msedge > DeepSeek Harness`），所以**换了一个等价宿主来验**：`superagent` profile 是 `link:` 指向 checkout 的，它读的就是改后的 `prompts/team/delivery.md`。
+
+做法（全部用 `--patch` overlay，不改任何 profile 文件）：新 stateDir `~/.dsh/state/a9verify`、`mode: local`、`configPath` 指向一份只声明 `sources.inbox` 与 `policy.sources.inbox.allowed=[{id:local}]` 的种子 JSON；端口 `0` 由 OS 分配。起后端 → `setup.problem=null`、12 个 health 部件 11 ready + `github: starting`（local 模式不轮询，与实现一致）。
+
+投一张只读工单 `a9-wording-check.md`，结果：
+
+| 判据 | 结果 |
+|---|---|
+| `node scripts/a9-check.js <a9verify> a9-wording-check` | **PASS**，`outbox rows: 2 / markers: 2 / 孤儿 0`，退出码 0 |
+| 两块的时间戳形态 | `10:30:57.764Z` 与 `10:31:57.812Z`——**都带毫秒**，即都出自 `inbox.ts:69`，没有第三段外来内容 |
+| 工单第 1 项报出的提交号 | `53db868`，与当时 `origin/main` 一致 → 证明这个宿主读的确实是修好后的仓库 |
+| 工单第 3 项（抄自己收到的指令原文） | 抄出的是**改后那句**："Evidence goes in the result text you hand back for delivery: the Channel writes it into the delivered message…"，并附了后半句 "Never write that reply file yourself…" |
+| 只读承诺 | 独立复核：本地与远端都没有本工单产生的分支（`git branch -a` 与 `git ls-remote --heads origin` 各 0 命中）；checkout 工作树干净 |
+
+**样本只有 1，所以结论要说到位**：这证明的是"改后的措辞确实进了实际提示词，且这一次没有产生绕过 Channel 的段落"，**不**证明"worker 从此不可能再写回信文件"——能力仍在（它有写文件工具）。要封死只能靠机械防线（回信文件由 `outbox` 行重建）。
+
+**顺带挖出 `mode: local` 的一个真实缺口**：这次工单目录 `work\verify-wording-rule-f03920d4a90d` 被创建但**是空的**（无 `.git`）。原因不是 local 模式坏了，而是 `executor.prepare` 出厂默认是空字符串，而真实 profile 里配的是 `git clone https://github.com/%DSH_SUPERAGENT_GITHUB_REPOSITORY%.git %DSH_SUPERAGENT_DIR%`——**prepare 与 GitHub 仓库变量绑死**。local 模式没有那个变量，于是"在工单分支上提交"这句话在干净安装里没有落点；此前 P7 的写路径证据是靠已删除的本地脚手架仓库 + 自备 prepare 脚本撑起来的。读路径（只读工单）不受影响，本轮就是读路径跑通的。
+
+
+
+### 2.7 机械防线：回信文件改为按投递凭据重建（2026-11-06，含活体反证）
+
+§2.6 只证明了"这次没绕"。能力还在，所以补了机械防线：投递管线把手持会话**已发送凭据**交给 Channel（`Store.receipts.delivered(thread)` + settle 时记下的 `sentAt`），inbox Channel 用它**整份重写**回信文件，而不是追加。没有凭据背书的段落，下一次投递即消失。
+
+活体反证（一次性宿主：`link:` checkout + 新 stateDir `a9guard` + `mode: local`）：
+
+| 步骤 | 观测 |
+|---|---|
+| 投 `guard-projection-check.md`，ack 落地 | 文件 1 块：`f7c1e340…` `acknowledgement · 11:10:39.309Z` |
+| **手动种入伪造段落**（`msg:deadbeef…` + 串 `FORGED-BLOCK-9137`） | 文件 2 块，伪造串在 |
+| 等真 reply 投递落地 | 文件仍是 2 块：`f7c1e340…`（ack）与 `03c56063…`（reply）；**`deadbeef` 计数 0、`FORGED-BLOCK-9137` 计数 0**，顺序保持 |
+| `node scripts/a9-check.js <a9guard> guard-projection-check` | **PASS**：`outbox rows: 2 / markers: 2 / 孤儿 0`，退出码 0 |
+| 只读承诺复核 | 本地与远端均无本工单产生的分支 |
+
+**一处必须如实说明的外观差异**：重渲染后 ack 块头从 `.309Z` 变成 `.312Z`，reply 从 `.504Z` 变成 `.506Z`。查库确认原因是 `sentAt` 记在 **settle 时刻**，而块是在 settle 之前渲染的，差 2–3 毫秒；不是时间被改写，是同一事件的两个记录点。
+
+**防线覆盖不到的地方**：它是"下一次投递时清理"，所以**历史文件里已有的孤儿不会被主动抹掉**（`post-move-check.md`、`in-app-mode-a-check.md` 至今仍是红的，这是对的——它们是事故现场，不是待清理的垃圾）。全量 `a9-check` 因此仍会红，判断新工单必须带文件过滤参数。
+
+契约测试两例（`tests/inbox.spec.ts`，全量 1202 passed / 48 skipped）：投影渲染（伪造块被抹、凭据时间戳保留、顺序保持）与凭据查询（只回 `sent` 行、按 rowid 排序、带 `sentAt`、按会话隔离）。
+
+**应用宿主上复验（同日，装进官方应用之后）**：把副本重装到 `116773f6…`（含投影代码），重启应用，投 `guard-in-app-check.md` → ack 落地后手动种入 `msg:f0f0…` + 串 `FORGED-IN-APP-4421` → 真 reply 投递后两者计数均为 **0**，文件只剩 ack 与 reply 两块，末行「应用内防线核验通过」；`node scripts/a9-check.js <stateDir> guard-in-app-check` → **PASS（markers 2 / 孤儿 0 / exit 0）**；worker 报出的 HEAD 为 `116773f`，与本机安装副本一致。
+
+**顺带记一个操作坑**：在插件页用坐标点击时，一次落点偏到了「实验性插件」区域的「智能体团队」开关，把它**误开**了（`bundles` 里多出 `@deepseek-ai/dsh-experimental-agent-team-profile`）。发现后已按备份对照关回，`bundles` 与备份的唯一差异重新只剩 `dsh-superagent`。教训：应用插件页的开关是坐标敏感控件，坐标点击前必须用**同一张**截图核对落点，且改完要拿备份做 diff。
+
+
+### 2.8 DSH 0.2.2 兼容（2026-11-06，用真包实测）
+
+`@deepseek-ai/dsh@0.2.2-rc.1` 已发布，所以这次不是看别人改了什么，而是装下来自己跑：
+
+| 项 | 事实 |
+|---|---|
+| 兼容闸门 | 加载器的 `satisfies` 是 `semver.satisfies(runtimeVersion, range, { includePrerelease: true })`（0.2.2 的 `dsh-app-boot/lib/index.js:1094`）。**在这个选项下，原来的 `^0.2.1-alpha.2` 本来就接受 `0.2.2-rc.1`**——"下次预发布会被跳过"的说法是错的，已收回；`engines.dsh` 改成 `>=0.2.1-alpha.2 <0.3.0` 只是把同一个区间写成显式形式 |
+| 真正会坏的 | 0.2.2 删掉了 `sessionController.inspect()`，历史改由 `page({ address, maxMessages }, signal)` 返回线格式 `records[].event`；`ctx.webServer.port` 变为可选 |
+| 改法 | `transcript()` 优先 `page()`、回退 `inspect()`（一个构建同时服务两个运行时）；`transcriptEntry` 的参数放宽成 `{ type, data }`；`sameOrigin(req, ctx.webServer.port ?? 0)` |
+| 契约测试 | `tests/tools.spec.ts` 里新增一例：给夹具装一个只有 `page()` 的 controller，并让 `inspect()` 抛错——读 `ticket/<id>/transcript` 仍须成功 |
+| 真机启动 | 用 0.2.2-rc.1 的 CLI 起（独立 stateDir + `mode: local` + overlay）：日志里 `skipping profile bundle` 计数 0；`setup.problem = null`；11 个 health 部件 ready（`github` 停在 `starting`，local 模式不轮询，预期） |
+| 端到端 | 同一宿主投只读工单 `dsh222-check.md`：约 100 秒后回信落地，ack + reply 两块（时间戳均带毫秒），末行「0.2.2 兼容核验通过」 |
+
+### 2.9 一条命令安装（tarball 实测）
+
+`pnpm pack:plugin` → `dist/dsh-superagent-0.3.0.tgz`（`sha256 afe295b3…`）+ `.sha256` + `dist/checksums.json`。安装：
+
+```
+dsh plugin --profile <name> add "file:<abs>/dist/dsh-superagent-0.3.0.tgz"
+```
+
+真机验证：新建一次性 profile → 上面这条命令 → `dependencies` 记为 `file:…tgz`、`bundles` 追加 `dsh-superagent`、`node_modules/dsh-superagent` 含 `LICENSE README.md cordis.patch.yml lib locale package.json prompts skills`、版本 0.3.0、`delivery.md` 是改后措辞；再启动该 profile → `setup.problem = null`、11 部件 ready、无跳过。tarball 内容另做静态断言：`lib/index.js`、`lib/client.js`、`cordis.patch.yml`、`prompts/team/delivery.md`、`skills/dsh-superagent-github/SKILL.md`、`locale/zh.json` 必须都在。
+
+**两个自己踩的坑（写进脚本的注释里）**：`execFileSync('pnpm.cmd', …)` 在 Windows 上直接 `EINVAL`（Node 对 `.cmd` 的 spawn 加固），必须经 shell 调用；`Find-Tool 'tar.exe'` 会先命中 Git 自带的 GNU tar，它把 `C:\…` 当成远程主机（`Cannot connect to C:`），校验脚本里固定用 `%SystemRoot%\System32\tar.exe`（bsdtar）。
+
+
+## 3. 补上游未做的机制（默认关闭）
+
+| 声称的能力 | 代码 | 证据 |
+|---|---|---|
+| Watchdog 跨 tick 差分、停滞识别、静默、常驻指令 | `src/app/watchdog.ts`、`src/app/runtime.ts` | 单测：`tests/watchdog.spec.ts`（5）；实测：1 分钟间隔下启动期 2 次投递后静默；563 分钟未推进的旧工单被标 `STALLED` |
+| Router 分片：Thread 稳定分配、按需创建、健康可见 | `src/app/shards.ts`、`src/app/sessions.ts`、`src/app/runtime.ts`、`src/app/assessment.ts` | 单测：`tests/shards.spec.ts`（4）；实测：`routerShards: 2` 时另一账号的真实事件只落在 `-shard-1`（该会话出现 88 次候选内容，主 Router 0 次） |
+| 控制回路/分片可在面板设置 | `src/client/execution.tsx`、`src/policy.ts` | 单测：`tests/panel-settings.spec.tsx`；实测：`GET /settings` 的 executor 块含四个键 |
+| 存算分离的接缝（只留接口） | `src/app/state-store.ts`、`src/app/source-context.ts` | 单测：`tests/state-store.spec.ts`（3） |
+
+## 3.1 最外层无人值守（进程级监督，Windows 原生）
+
+> 上游 `docs/006` 与本手册 §8.6 只写了"建议在你自己的 profile 里每小时巡检一次"，并把"不注册 Windows 服务、注销/重启后不会自动恢复"列为已知缺口。这一层把那句话变成能装、能跑、能自己死的东西。
+
+| 声称的能力 | 代码 | 证据 |
+|---|---|---|
+| 单次 tick 遵守上游四态退出码契约（0 销案 / 1 自愈 / 2·3 只告警不乱重启） | `scripts\dsh-superagent-watchdog.ps1` | 实测：`exit 2` 时 `evals` 部件报错只落一条去重告警、未尝试重启；`exit 0` 写 `ok` 并复位计数 |
+| 重启失败计数有上限，到顶就停手并升级给人，绝不 `taskkill` | 同上（`MaxFailedRestarts`，默认 3） | 实测：`last-state.json` 的 `failedRestarts` 只在真实失败时 +1；恢复后归零 |
+| 启动期瞬态不算一次失败重启 | 同上（非零重启后 45 秒宽限再探） | 实测：修复前杀后端会留下一条 `restart-failed-1` 且 `health: null`；修复后同场景直接 `restart recovered` → `RESOLVED` |
+| 告警按签名去重，不刷屏；恢复时补一条 RESOLVED | 同上（`Raise`/`Resolve-Alert` + `alerts.log`） | 实测：`alerts.log` 同一 `signature` 只出现一次 `ALERT`，恢复时成对出现 `RESOLVED` |
+| 登录即拉起后端，之后每 15 分钟一次 tick | `scripts\dsh-superagent-guard.ps1` | 实测（2026-11-05 11:29）：`watchdog.log` 依次出现 `GUARD loop started pid=12284 interval=15m` → 一个 tick `ok` → 进入 900 秒休眠；`loop.pid` 内容与进程 pid 一致 |
+| 单实例：第二个启动者不并存 | 同上（`loop.pid` + `Get-Process` 存活判定） | 实测：已有循环在跑时再启动 guard，打印 `guard already running (pid 12284)` 并**退出 0**，`loop.pid` 未被覆盖；进程消失后启动者可正常接管（pid 死了就重写） |
+| 人为 `stop` 不被复活；`disabled` 标记能停掉循环 | 同上（`--respect-stop` + `disabled` marker） | 契约：`scripts/dsh-superagent` 在 `--respect-stop` 且动作是 start/restart 时先查 `manually-stopped` 标记，命中就打印 `Intentional stop is active; automatic recovery skipped.` 并**在 stop 之前返回 0**；实测（2026-11-05 11:3x）：手工放标记 → `--respect-stop restart` 走上述分支、后端 3082 与同一 PID 全程未动、撤标记；`disabled` 标记存在时启动 guard → `watchdog.log` 记 `GUARD disabled marker found; loop exits`、当场退出并自删 `loop.pid` |
+| 双击安装、免管理员、不进注册表机器项 | `scripts\install-guard-startup.cmd` | 实测：脚本自身对缺失的 guard/pwsh 会报错并 `pause`；产物是 Startup 文件夹里一个隐藏窗口 VBS。**开机自启需操作员本人双击一次**（自动化上下文对 Startup 与计划任务均被写保护拒绝） |
+
+状态目录：`%APPDATA%\Superagent\watchdog\`（`last-state.json`、`alerts.log`、`watchdog.log`，日志超过 1 MiB 自动截尾）。
+
+## 3.2 编排纪律注入（面板提示词，非仓库代码）
+
+| 声称的能力 | 落点 | 证据 |
+|---|---|---|
+| 纪律段落写入团队三节 | 面板 live 提示词 `current.config`，`source=panel` | 实测：`GET /orchestrator/api/prompts` 返回 `revision` 递增、三段长度可测；communication 10241 / scope 2997→**3180** / delivery 4680→5080 字符 |
+| 证据必须落在交付消息内（M2 后新增） | 同上，`revision 4` | 实测：PUT 带 `baseRevision=3` 乐观锁 → `{"revision":4,"effect":"next-request","context_delivery":"injected"}`；回读确认新句存在、communication 与 scope 逐字节未变、`skills` 仍含 `orchestration-discipline` |
+| 默认值真的随安装落地 | `prompts/team/*.md` → 后端 `defaults` | **实测（2026-11-06，桌面应用拉起的后端）**：`GET /orchestrator/api/prompts` 的 `defaults` 三节各自含 `VERIFICATION-DISCIPLINE-V1`，长度 communication 10 093 / scope 2 738 / delivery 5 182 |
+| 默认值是否**生效**于本机实际提示词 | 同上，`current` vs `defaults` | **未生效**：同一响应的 `current`（`revision 5`、`source: panel`、`savedAt 2026-11-06T02:46:04Z`）三节含旧标记 `DORO-DISCIPLINE-V1`、**不含** `VERIFICATION-DISCIPLINE-V1`（10 241 / 3 180 / 5 082）。面板覆盖层早于默认值改动，先存的那一份一直赢。所以"缺口已闭合"只对**新装 profile** 成立；本机要在面板把三节重存为默认值才算走到实际提示词。复跑判据：比对 `current.config.<节>` 与 `defaults.<节>` 的标记名 |
+
+> ✅ **耐久性缺口已闭合（2026-11-06）**：通用纪律已写入仓库默认值 `prompts/team/{communication,scope,delivery}.md`，全新安装也会带上它；代价是每轮请求两侧各多 1,572 字符，`model-surface` 的预算因此从 59,000/40,500 提到 61,000/42,500（实测基线余量只有 449/159，不提高就塞不下任何规则）。
+>
+> ⚠️ **闭合的范围只有"出厂"**：本机自己这台面板仍是旧覆盖层（`revision 5` 带 `DORO-DISCIPLINE-V1`），上一行右列的实测就是这件事的证据。判断"某台安装有没有纪律"要看**它**的 `current.config`，不能看仓库默认值，也不能看 `prompts/team/*.md` 存在于磁盘上。
+>
+> **未随默认值发布的只有一条**：原纪律里"先读 `docs/agent-contract.md`"——该文件在本仓与被监听仓**都不存在**，作为出厂默认会把每一套安装的 agent 派去读一个读不到的东西。本机 profile 里那句已改为条件式查找（提示词 revision 5）。
+
+## 4. 设计一致性（官方文章的对照）
+
+| 条目 | 证据 |
+|---|---|
+| 双层架构（Router 不干活，Worker 执行） | 代码：`src/app/sessions.ts` 的 `MASTER_TOOLS`；文档：`docs/011` |
+| 全双工命令侧（5 秒转后台） | 契约：`tests/bundle-patch.spec.ts` 断言两个 preset 的预算都是 5000ms |
+| 链式召回（对象卡片内联下一跳 id + 读取路径） | 单测：`tests/chain-of-recall.spec.ts`；提示词：`prompts/shared.md` |
+| 一边界一实例（§8.3） | 代码：`src/app/setup.ts` 拒绝多来源；文档：`docs/015`、`docs/016` |
+
+## 5. 发布不变量（由测试锁定）
+
+| 不变量 | 测试 |
+|---|---|
+| 官方归属在 README/NOTICE/LICENSE/locale/package 元数据中始终可见 | `tests/release-invariants.spec.ts` |
+| 仓库不含本机路径、真实用户名、旧 checkout 名 | `tests/portability.spec.ts` |
+| 文档编号连续、只链更早编号、本地链接可解析 | `tests/docs.spec.ts` |
+| 模块表/测试表与真实文件一致 | `tests/docs.spec.ts` |
+| 代码里没有凭证形态的字符串 | `tests/release-invariants.spec.ts` |
+| 发布彩排一条命令可跑 | `scripts/release-check.ps1`（`pnpm release:check`） |
+
+## 6. 已知限制（不要宣传成已实现）
+
+| 限制 | 说明 |
+|---|---|
+| **Mode A（默认模式）仍然需要 GitHub 配置** | 默认 `mode: github` 下 setup 无条件解析部署：`setup.ts` 里 `resolveDeployment(...)` 不受来源开关影响，`writeDeployment` 要用真实 `gh.exe` 写凭据助手。要纯本地跑，显式设 `mode: local`（见下一行的实测）。这不是缺陷，是两种部署形态的显式选择：`github` 交付 PR，`local` 交付本地提交。 |
+| `dsh plugin add` 单独使用装不出可用 profile | 该命令新建的 profile 其 `dsh.profile.bundles` 只有 `@deepseek-ai/dsh-base` + `dsh-superagent`，**缺 `@deepseek-ai/dsh-web-app`**。而 `webServer / sessionController / workspaceRegistry` 三个服务由 web-app 提供，于是插件永远停在 `pending (waiting for services…)`，端口不监听。能跑起来的 profile 是靠 `dsh superagent --from-default-profile web` 建的，那一步才会带上 web-app bundle。 |
+| **`mode: local` 的首跑有两个静默门槛** | ① 新建 profile 的 `policy.sources` 是空的，收件目录投进去的文件会被判 `ignore / not_a_member` 并**直接归档，不写任何回信**——看起来像丢单。必须先写入 `allowed: [{id: local}]`。② 见下一行的 bundle 缺失。两条都是干净安装实测撞到的。 |
+| 强杀进程留下的锁要手工清 | 单实例锁位于 `<stateDir>.lock`（**state 目录的同级，不在目录内**）。`Stop-Process -Force` 之后锁不会被释放，下一次启动直接 `Error: Lock file is already being held`，且此时 web 进程照常监听、只有插件死掉——从端口和 HTTP 404 看不出原因，必须读启动日志。 |
+| 存算分离（文章 §5） | 只留了接口接缝，没有远端状态后端；进程停了就不工作。最外层现在有本仓库自带的值守循环（§3.1），但它仍是**操作员会话内**的启动项：注销即停，开机后要等一次登录才复活 |
+| 开机自启 | 安装器只生成 Startup 文件夹里的启动项，**不做机器级引导**；未双击安装（或启动项被删）时，重启后仍需人工 `start` 或登录一次 |
+| 异步子任务（§4.1 右半边） | 由 DeepSeek Harness 自带的 `subagent` 提供；本适配版**不重复实现**，早期实现已按 `docs/017` 的规则删除 |
+| 平台 | 只在 Windows 11 x64 上构建与验证 |
+| **桌面应用没有发布物** | 本机已能自建自装自跑（§2.1），但 GitHub Release `v0.2.1` 上**没有 `*-win-x64.zip` 资产**，`install.ps1` 里也**没有 0.2.1 的校验和条目**，所以 `pnpm release:check` 的这两项是红的（10 passed / 3 failed）。"一行安装 + 校验和"这条能力目前只对旧机器上发布过的版本成立；上传 368 MB 资产属于对外写入，未得授权前不做 |
+| 自包含 `tools\` 未验证 | 应用支持从安装根的 `tools\` 优先解析 git/gh（`resolveCliTools`），但构建产物与安装器都不产出 `tools\`，本机也没有手工放入 → `bundled tools` 分支在本轮属于**未测**，见 §2.2 |
+| 新实例 | 首次需要自己的智能体账号登录（或用 `ghConfigFrom` 复用同账号凭据） |
+
+## 7. 自己复验（命令）
+
+```powershell
+pnpm typecheck && pnpm build && pnpm vitest run   # 全部单测与契约
+pnpm release:check                                # 发布彩排（含资产校验）
+powershell -NoProfile -ExecutionPolicy Bypass -File windows-app\instances.ps1 -Action list
+# A-9 交付记录对账（只读；孤儿标记即退出码 1）：
+node scripts\a9-check.js                     # 默认对 %USERPROFILE%\.dsh\state\superagent
+node scripts\a9-check.js <别的 stateDir>
+# 桌面应用（§2.1 的形状）：
+#   cd windows-app && set ELECTRON_MIRROR=https://npmmirror.com/mirrors/electron/
+#   npm install --allow-scripts=electron
+#   node node_modules\electron\install.js          # npm 没下二进制时补这一步（判据：node_modules\electron\dist 存在，约 368 MB）
+#   node build-portable.js                          # 判据：windows-app\Superagent\Superagent.exe
+#   windows-app\install.cmd -Force                  # 判据：退出码 0，config\paths.json 无 BOM
+#   # 先停 CLI 后端（同一 stateDir 会抢锁），再启动应用，然后：
+#   type "%APPDATA%\Superagent\app.log"             # 判据：[ready] backend URL + document.title: DeepSeek Harness
+#   curl -H "x-orchestrator-request: 1" http://127.0.0.1:<app-port>/orchestrator/api/state
+#                                                   # 判据：setup.problem=null，逐个点出 health 部件名，不写"全绿"
+# Mode A：写一个只读任务 .md 丢进 <stateDir>\inbox，一分钟内读 <stateDir>\inbox\done\<file>.reply.md
+#   判据：acknowledgement 与 reply 两段都在、每项非空输出、工作树分支是 agent/<工单短名>
+#   健康面：curl -H "x-orchestrator-request: 1" http://127.0.0.1:<port>/orchestrator/api/state → health.inbox
+# 最外层值守：手动跑一次 tick，看 %APPDATA%\Superagent\watchdog\watchdog.log 是否写 ok
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dsh-superagent-watchdog.ps1
+# 干净安装的三条限制怎么复现（全程用独立 profile，不碰 superagent）：
+#   dsh plugin --profile verifygit add "git+https://github.com/ReSerendipity/dsh-superagent.git#main"
+#   node %APPDATA%\npm\node_modules\@deepseek-ai\dsh\lib\bin.js --profile verifygit --no-open
+#   → 端口不监听、5 条 pending：因为新建 profile 的 bundles 缺 @deepseek-ai/dsh-web-app
+#   补进 bundles 后重启 → API 200，setup.problem = github/repositoryUnset
+#   再把 dsh-superagent-github 设 disabled: true 重启 → 健康项 10→9，setup.problem 仍是 repositoryUnset
+#   收尾：杀掉该 profile 的 node 进程后，需手工删 <stateDir 同级>\verifygit.lock，否则下次启动报锁占用
+# 桌面端：启动应用 → 面板「介绍」→ 设置 → 执行 → 控制回路与分片
+# 后端自愈：启动后杀掉 node 后端进程，等待 ~12 秒看失败页是否出现「重新启动后端」
+```
+
+### 6.1 `mode: local` 端到端实测（2026-11-05，干净安装）
+
+> 命题：**完全不配 GitHub（无仓库、无 gh 账号、GitHub 来源关闭）也能建单并交付**。
+
+| 环节 | 事实 |
+|---|---|
+| 安装 | `dsh plugin --profile verifylocal add "git+https://github.com/ReSerendipity/dsh-superagent.git#main"`，profile 自动初始化；随后手工补 `@deepseek-ai/dsh-web-app` 到 bundles（见 §6） |
+| 配置 | `cordis.patch.yml` 里 `mode: local`、`dsh-superagent-github: disabled: true`、inbox 启用；**没有仓库名、没有 CLI、没有登录** |
+| setup | `GET /orchestrator/api/state` → `setup.problem = null`，`accounts = {repository: "", agent: "", feishu: null}`，**11 项健康全 ready**（无 github 项） |
+| 首次投放 | 被判 `ignore / reason.code = not_a_member`，文件照常归档、**无回信**——policy 白名单为空（见 §6） |
+| 写入白名单后投放 | decision `accept / explicitRouted` → ticket `429a7ca85c57e0d444c90f1e14038beb` → 确认回执 `14:11:19Z` → 交付回信 `14:18:43Z`（约 7.5 分钟） |
+| 交付内容 | 回信如实报「未证」并指出原因，未编造通过 |
+| **判据本身的教训** | 我在工单里要求 worker 用 shell `echo %DSH_SUPERAGENT_DELIVERY%`。**这个变量只注入 prepare 进程与提示词的 `runtime/environment` 段，不进工具子进程的 shell**，所以取不到值并不是缺陷；worker 从提示词里读到了 `local` 并据此回答。写验收判据不能假设 shell 能看见提示词变量。 |
+
+### 6.2 `mode: local` 的写交付与证据落点（2026-11-06 实跑）
+
+| 环节 | 事实 |
+|---|---|
+| 试验仓 | `~/src/local-playground`，`git init` 后**从未添加远端**（`git remote -v` 输出 0 行）——"不推送"由构造保证，而非靠纪律。**该仓与配套 `~/bin/prepare-local.cmd` 已于 2026-11-06 作为测试脚手架删除**；复跑 P7 只需两行：`mkdir ~/src/local-playground && cd $_ && git init -b main && git add README.md && git -c user.name=x -c user.email=x@y commit -m seed`（不要加 remote），再把 prepare 指回它 |
+| prepare | 本地脚本 `git worktree add -b agent/<工单名> <DSH_SUPERAGENT_DIR> main`，全程不联网 |
+| 配置 | 全新 profile：`mode: local`、GitHub 来源 disabled、inbox enabled、`setup.accounts = {"repository":"","agent":""}`、`setup.problem = null` |
+| 提交 | `91d1ff7 docs: verify local-mode delivery for ticket verify-local-commit-369c57988df6` |
+| 改动范围 | `git diff --name-only main...HEAD` **恰好只有** `NOTES.md` |
+| DCO | `Signed-off-by: dsh-superagent <superagent@localhost>` —— 本地占位身份可用 |
+| 边界 | 未 push、未开 PR、未调用 `gh`、`main` 未动、工作区 `git status --porcelain` 为空 |
+| 交付文案 | 回信给出待合并分支与人工合并命令，并声明"智能体不合并" |
+
+### 6.3 P6-6「证据必须落在回信里」——已证
+
+| 投次 | profile | 提示词状态 | 结果 |
+|---|---|---|---|
+| 第一投 | `verifylocal`（全新安装） | **仓库默认值，不含纪律段落** | 回信只写"5 项逐条相符"，**没有贴命令与输出**——纪律根本不在，不是被违反 |
+| 第二投 | `superagent`（live revision 4） | 含"证据必须落在交付消息内" | 回信逐项写 `git branch --show-current` → `agent/evidence-p6-check-1332ab75d43f` 等；末行 `未证`（诚实：第 4 项当时确实取不到） |
+| 第三投 | `superagent`（重启后） | 同上，且宿主已加载重建后的 `lib/` | 四项齐，第 4 项抄出环境行原文 `- DSH_SUPERAGENT_DELIVERY = "github": …`；末行 **`P6-6 验证通过`**，并自述"由上一投的未证转为已证" |
+
+> **这一组同时把"纪律不耐久"从推测变成实证**：同一份工单，在带纪律的 profile 上逐项贴证据，在全新安装的 profile 上只给结论。全新安装拿到的是仓库默认提示词，里面没有这些规则，也没有任何测试会因此变红。
