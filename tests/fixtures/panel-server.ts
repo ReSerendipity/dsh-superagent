@@ -327,7 +327,9 @@ const ROUTES: { [K in keyof Api]: Route<K> } = {
   'GET tickets': { query: ['state', 'offset', 'limit'], answer: ({ query }) => page(server.tickets[query.state === 'ended' ? 'ended'
     : 'open']) },
   'GET tickets/:id': { answer: ({ params }) => server.ticketDetails[params.id] ?? refuse(404, 'Ticket not found') },
+  'POST tickets': { body: true, answer: () => ({ file: '面板工单.md', inbox: 'C:/panel-inbox' }) },
   'POST tickets/:id/retry': { answer: ({ params }) => {
+
     const ticket = ticketOf(params.id)
     if (!ticket) return refuse(404, 'Ticket not found')
     return ticket.actions.retry ? { retried: true } : refuse(400, 'Only an open ticket can be retried, and only when its worker last reported failed or blocked and no person has sent a message since, or when delivering an Input to its worker failed',

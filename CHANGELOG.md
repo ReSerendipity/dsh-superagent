@@ -23,6 +23,24 @@ the new history. A full bundle of the previous history is kept outside the repos
 (`dsh-superagent-full-20261106-201647.bundle`). NOTICE keeps the credit to upstream and to the author whose
 work originated parts of the Windows layer - that is attribution, not lineage.
 
+### Added — dispatch a ticket from the panel, and stop the internal presets looking like entry points
+
+Two of the panel-review findings are fixed. The overview now carries a "派一张工单" form: a title and an
+optional body become an ordinary inbox file, so a person who never leaves DeepSeek Harness still dispatches
+through the same Source, evaluation and `done/` reply path as a dropped .md file; with no inbox Source
+enabled the route refuses with the exact fix ("Settings → Source", or ask on GitHub). `POST
+/orchestrator/api/tickets` is covered by a route test that asserts the file lands in the inbox and by a
+panel test that fills the form and checks the success line.
+
+The two presets the plugin registers were showing up in the mode picker as if a person should choose them.
+They are now `[内部] dsh-superagent 执行器` and `[内部] dsh-superagent 主 Session`, and their descriptions
+open with "普通对话请选「标准模式」" - DSH has no setting that hides a preset row, so the name is the only
+guard. This matters because a manually created session never passes through `sessions.ensure()`: it gets
+neither `orchestrator_*` tools nor the ticket bindings, only the preset's trimmed tools (read-only files,
+5-second shell).
+
+docs/025 records the seven findings, what changed, and the next three candidates in priority order.
+
 ### Added — one line that answers "is it running right?"
 
 The panel could show every health part and every problem, but an operator had to assemble the answer that

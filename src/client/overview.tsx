@@ -1,5 +1,5 @@
 /** Overview page: pending Tickets requiring human action, active system problems, 24-hour flow counts, and Executor load. */
-import type { ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { usePoll, type Problem } from './api.ts'
 import { Button, Icon } from './controls.tsx'
 import { useAction, usePanel, usePanelData } from './provider.tsx'
@@ -70,6 +70,35 @@ function ProblemLine({ problem, onChanged }: { problem: Problem; onChanged: () =
   }
 }
 
+/**
+ * The in-app way to ask for work: the panel writes an ordinary inbox file, so a person who never leaves
+ * DeepSeek Harness still dispatches through the same Source path as a dropped .md.
+ */
+function DispatchCard() {
+  const { t, call } = usePanel()
+  const [title, setTitle] = useState('')
+  const [detail, setDetail] = useState('')
+  const [sent, setSent] = useState('')
+  const { run, busy } = useAction(async () => {
+    const created = await call('POST tickets', { body: { title, body: detail } }) as { file: string }
+    setSent(created.file)
+    setTitle('')
+    setDetail('')
+  })
+  return <div className="dt-dispatch">
+    <input className="dt-input" value={title} maxLength={200} aria-label={t('dispatchTitlePlaceholder')}
+      placeholder={t('dispatchTitlePlaceholder')} onChange={event => setTitle(event.target.value)} />
+    <textarea className="dt-textarea" rows={2} maxLength={20_000} spellCheck={false} value={detail}
+      aria-label={t('dispatchBodyPlaceholder')} placeholder={t('dispatchBodyPlaceholder')}
+      onChange={event => setDetail(event.target.value)} />
+    <div className="dt-row-meta dt-row-buttons">
+      <Button variant="primary" size="sm" disabled={!title.trim() || busy}
+        onClick={() => { void run() }}>{t('dispatchSend')}</Button>
+      {sent && <Hint>{t('dispatchSent', { file: sent })}</Hint>}
+    </div>
+  </div>
+}
+
 export function OverviewPage() {
   const { t, call, navigate } = usePanel()
   const { setup } = usePanelData()
@@ -94,6 +123,10 @@ export function OverviewPage() {
         <Button variant="outline" size="sm" icon={<Icon name="settings" size={14} />}
           onClick={() => navigate({ page: 'about' })}>{t('aboutOpenGuide')}</Button>
       </div>
+    </Section>
+    <Section title={t('dispatchTitle')}>
+      <Hint>{t('dispatchHint')}</Hint>
+      <DispatchCard />
     </Section>
     <Section title={t('pendingTickets')} count={data.person.length}>
       {data.person.length ? <ul className="dt-list dt-cards">{data.person.map(ticket => <TicketLine key={ticket.id} ticket={ticket} question

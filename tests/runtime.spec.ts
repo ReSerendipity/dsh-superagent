@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 import type { UserMessage } from '@deepseek-ai/dsh-llm'
+import { inboxKind } from '../src/sources/inbox.ts'
 import { renderPrompt } from '@deepseek-ai/dsh-system-prompt'
 import { Runtime } from '../src/app/runtime.ts'
 import { jobRegistry } from './fixtures/host.ts'
@@ -55,9 +56,14 @@ let guards: Map<string, Guard>
 let restricts: Map<string, unknown[]>
 type HttpHandler = (req: unknown, res: unknown) => Promise<void>
 let http: HttpHandler
-async function api(method: string, path: string): Promise<{ status: number; body: unknown }> {
+async function api(method: string, path: string, body?: unknown): Promise<{ status: number; body: unknown }> {
   let status = 0, text = ''
-  const req = { method, url: `/orchestrator/api/${path}`, headers: { host: '127.0.0.1:3082', 'x-orchestrator-request': '1' } }
+  const payload = body === undefined ? '' : JSON.stringify(body)
+  const req = {
+    method, url: `/orchestrator/api/${path}`,
+    headers: { host: '127.0.0.1:3082', 'x-orchestrator-request': '1', 'content-length': String(Buffer.byteLength(payload)) },
+    async *[Symbol.asyncIterator]() { if (payload !== '') yield Buffer.from(payload) },
+  }
   await http(req, { writeHead: (code: number) => { status = code }, end: (data: string) => { text = data } })
   return { status, body: JSON.parse(text) }
 }
@@ -1799,4 +1805,19 @@ it('keeps the Policy the main Session judges by in its prompt, after admission a
   await runtime.settings.save('policy', { ...saved.policy, rules: rules.map(rule => ({ ...rule, enabled: false })) }, runtime.store.blockRevision('policy'), 'panel')
   expect(policy()).toContain('No rule is enabled: a proactive candidate can only be ignored.')
   expect(policy()).toContain('The accept mode and the rules decide proactive candidates only')
+})
+
+// The in-app way to ask for work: the panel writes an ordinary inbox file, and refuses when no inbox Source is enabled.
+it('writes a panel-dispatched ticket into the inbox Source, and refuses while none is enabled', async () => {
+  const refused = await api('POST', 'tickets', { title: '没有收件目录' })
+  expect(refused.status).toBe(400)
+  const inbox = mkdtempSync(join(tmpdir(), 'panel-dispatch-'))
+  runtime.sources.register(inboxKind)
+  await runtime.settings.save('source:inbox', { kind: 'inbox', enabled: true,
+    config: { inboxDir: inbox, actor: 'local', pollSeconds: 10 } }, runtime.store.blockRevision('source:inbox'), 'panel')
+  const created = await api('POST', 'tickets', { title: '把主按钮改成蓝色', body: '只改颜色，不动布局' })
+  expect(created.status).toBe(200)
+  const file = (created.body as { file: string }).file
+  expect(readdirSync(inbox)).toContain(file)
+  expect(readFileSync(join(inbox, file), 'utf8')).toContain('只改颜色，不动布局')
 })
