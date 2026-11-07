@@ -462,3 +462,18 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dsh-superagent-watch
 | 第三投 | `superagent`（重启后） | 同上，且宿主已加载重建后的 `lib/` | 四项齐，第 4 项抄出环境行原文 `- DSH_SUPERAGENT_DELIVERY = "github": …`；末行 **`P6-6 验证通过`**，并自述"由上一投的未证转为已证" |
 
 > **这一组同时把"纪律不耐久"从推测变成实证**：同一份工单，在带纪律的 profile 上逐项贴证据，在全新安装的 profile 上只给结论。全新安装拿到的是仓库默认提示词，里面没有这些规则，也没有任何测试会因此变红。
+
+## 8. 2026-11-07 交接复核（基线 + 三处文档收口）
+
+| 项 | 实测输出 |
+|---|---|
+| 基线 | `git status -sb` = `## main...origin/main`（无领先/落后、无未跟踪）；HEAD `57e6f97`；`git log -3` 顶部为 `docs(evidence): pin 0426b6e verified in the app…` |
+| 类型检查 | `node node_modules\typescript\bin\tsc --noEmit` 退出 0 |
+| 单测 | `node node_modules\vitest\vitest.mjs run`：**74 passed / 1 skipped（75 文件）**，**1230 passed / 48 skipped（1278 用例）**，退出 0 |
+| 发布彩排（`pnpm release:check`） | **11 passed / 3 failed**（清单预期 10 passed / 3 failed）。三条红：① plugin tarball 校验和项报 `Get-FileHash` 不可用（经 `pnpm` 拉起 Windows PowerShell 时出现，直接 `powershell -File scripts\release-check.ps1 -SkipTests` 复跑该项 **PASS**，属调用环境差异而非代码缺陷）；② `release v0.4.0` 无 `dsh-superagent-*.tgz` 资产；③ 无 digest 可比。**版本已是 0.4.0，不是清单里的 0.2.1**；`gh api repos/…/releases/tags/v0.4.0` 返回 404，即该 tag 尚无 Release |
+| 实例列表 | `windows-app\instances.ps1 -Action list` → `No instances in C:\Users\Doro\AppData\Local\Programs\Superagent\config\instances.json` |
+| prompts API 复核 | 真实 stateDir 被 `superagent.lock` 占用（起后端即 `Lock file is already being held`，与 §6 已登记的限制一致），故以 `~\.dsh\state\superagent\orchestrator.sqlite{,-wal,-shm}` 的字节级副本 + 临时 `stateDir` overlay 起只读后端。`GET /orchestrator/api/prompts`（`x-orchestrator-request: 1`）→ 200：`current` = `revision 8` / `source: panel` / `savedAt 2026-11-07T06:01:34.208Z` / `previousRevision 7`；三节默认值与 current **都含 `VERIFICATION-DISCIPLINE-V1`、都不含 `DORO-DISCIPLINE-V1`**；`current` 字数 10 101 / 2 743 / 5 309，`defaults` 10 093 / 2 738 / 5 305，差异仅换行风格（覆盖层空行分段、默认值空格连接）；`skills` 仅 `orchestration-discipline`，`overrides` 为空，scope 段不含 `docs/agent-contract` |
+| 现场残留 | 有一个 `Superagent.exe --manage` 管理窗口进程（父进程已退出）在跑；未见 DSH 后端 node 进程；`state\superagent.lock` 为空目录且占用锁。未做清理 |
+| 文档收口 ① | `docs/WINDOWS-SETUP.md` §12.2「纪律注入的耐久性」按上述真实返回值改写为 **revision 8 / 标记已生效** |
+| 文档收口 ② | `docs/016-multi-instance-app.md` §8 第 2 条改为：端口探测已做（`port-probe.js` + `resolveOverlayPort()`），仍缺多实例同时运行时的显式冲突呈现 |
+| 文档收口 ③ | 外部排序表 `未完成事项条件核查与工作量排序_2026-11-06.md` 第 123 行由「未完成 8h」改为「已完成/已失效 0h」，依据 `docs/017-independent-layer.md:69-76` |
