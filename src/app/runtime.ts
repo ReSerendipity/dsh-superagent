@@ -30,6 +30,7 @@ import { Store } from './store.ts'
 import { evalsHealth } from './views/overview.ts'
 import { executorLoad } from './views/tickets.ts'
 import { INSTANCE_STATUS_INTERVAL_MS, INSTANCE_STATUS_SCHEMA, touchInstanceStatus, writeInstanceStatus, type InstanceStatus } from './instance-status.ts'
+import { dataHomeProblem } from './instance-roots.ts'
 import { TextCache } from './cache.ts'
 import { Effects } from './effects.ts'
 import { Prompts } from './prompts.ts'
@@ -114,6 +115,10 @@ export class Runtime extends Service implements SourceHost {
     const runtime = this
     // Lock the state directory before opening the database so another process cannot migrate or write concurrently.
     mkdirSync(machine.stateDir, { recursive: true, mode: 0o700 })
+    // A non-default instance that does not carry its state directory into the composition keeps DSH's shared roots,
+    // so its sidebar lists the workspaces of other instances (docs/015 §5). Say it once, with the fix.
+    const sharedRoots = dataHomeProblem(machine.stateDir)
+    if (sharedRoots) ctx.logger.warn('dsh-superagent: %s', sharedRoots)
     const compromised = (error: Error) => { this.runtimeHealth.set({ state: 'error', detail: error.message }); this.stopped.abort() }
     const release = lockSync(machine.stateDir, { stale: 30_000, onCompromised: compromised })
     this.releaseLock = async () => { release() }

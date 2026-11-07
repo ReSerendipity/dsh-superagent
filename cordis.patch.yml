@@ -195,3 +195,20 @@
                   thresholdChars: 8192
                   headChars: 4096
                   tailChars: 1024
+
+# A second instance must not list the workspaces the default instance created (docs/015 §5). The composition cannot
+# read the plugin's `stateDir`, so these roots mirror `src/app/instance-roots.ts` through an environment variable:
+# unset, each expression is exactly the base bundle's `dshHomePath('storages')` / `dshHomePath('sessions')`, so the
+# single instance is unchanged; a second instance sets `SUPERAGENT_DATA_HOME` to its state directory.
+- id: storage-json
+  config:
+    root: !!js |-
+      process.env.SUPERAGENT_DATA_HOME
+        ? process.env.SUPERAGENT_DATA_HOME + '/storages'
+        : dshHomePath('storages')
+- id: session-persistence-jsonl
+  config:
+    root: !!js |-
+      process.env.SUPERAGENT_DATA_HOME
+        ? process.env.SUPERAGENT_DATA_HOME + '/sessions'
+        : dshHomePath('sessions')

@@ -91,3 +91,30 @@ set "GH_CONFIG_DIR=%USERPROFILE%\.dsh\state\<instance>\gh-config"
    竞态就没了。判定与探测拆在 `windows-app/port-probe.js`（纯 `net`，无 Electron 依赖），
    单测 `node --test windows-app/port-probe.test.js` 6 例；`main.js` 的 `resolveOverlayPort()` 只负责
    把结果写进 overlay 与 splash 提示。
+4. **workspace 列表跨实例串台** —— **已做（2026-11-07）**：`workspaceRegistry` 与 Session 列表原来都读 DSH 共享的
+   `<DSH_HOME>/storages/workspace.json` 与 `<DSH_HOME>/sessions`，所以第二个实例的侧栏会列出别的实例建的
+   workspace。现在根按实例解析，规则只有一处：`src/app/instance-roots.ts` 的 `instanceRoots`。
+   - **默认实例（单实例）不变**：`stateDir` 等于 profile 默认的 `<DSH_HOME>/state/superagent` 时，仍读
+     `<DSH_HOME>/storages` 与 `<DSH_HOME>/sessions`，路径解析结果与改前逐字相同。
+   - **其它 stateDir**：改读 `<stateDir>/storages` 与 `<stateDir>/sessions`，两个实例各看各的。
+   - 组合层读不到 `stateDir`（`!!js` 沙箱只有 `process` 与 `dshHomePath`），所以 `cordis.patch.yml` 用环境变量
+     `SUPERAGENT_DATA_HOME` 作为同一规则的开关：未设置时表达式就是原来的 `dshHomePath('storages')` /
+     `dshHomePath('sessions')`；第二实例启动时把它设成自己的 `stateDir`。若 stateDir 非默认而该变量缺失或
+     与 stateDir 不一致，Runtime 启动时会打一条警告并给出修复写法。
+   - **怎么起第二实例**：同一 profile 再起一个进程，用自己的 overlay 指定 `webserver.port` 与
+     `dsh-superagent.stateDir`，并在启动前设置 `$env:SUPERAGENT_DATA_HOME = '<stateDir>'`（退役壳的
+     `--instance` 参数已不存在）。示例：
+
+     ```powershell
+     $env:SUPERAGENT_DATA_HOME = 'C:\Users\Doro\.dsh\state\team-b'
+     node "$env:APPDATA\npm\node_modules\@deepseek-ai\dsh\lib\bin.js" --profile superagent --patch .\team-b.yml --no-open
+     ```
+   - **迁移（老 workspace 怎么归位）**：旧 workspace 与旧 Session 仍在 `~/.dsh/storages/workspace.json` 与
+     `~/.dsh/sessions/`。单实例继续读那里，**不需要迁移**。要让某个新实例带上旧 workspace：先停掉该实例，
+     在它的 stateDir 下建好 `storages/` 与 `sessions/`，再把 `workspace.json`（或按需合并其中的条目）与对应
+     会话目录复制过去；**不要两个同时运行的实例写同一份文件**。旧文件在新实例不再读它之后仍可保留作回退，
+     确认不需要回退再删。
+   - 验收：`tests/instance-roots.spec.ts` 锁定默认实例的逐字结果与非默认实例的根；真机两个探针实例
+     （`stateDir` 分别为临时目录下的 a、b）：不设变量时两者写同一份 `<临时 DSH_HOME>/storages/workspace.json`
+     （串台复现），设变量后各写各自的 `<stateDir>/storages/workspace.json`，互不包含；单实例探针的根仍是
+     `<临时 DSH_HOME>/storages`。证据见 `docs/021` §8。
