@@ -125,8 +125,9 @@
 | P7-5 | 写单跑完 | `git -C <worktree> log -1 --format=%B` | 含 `Signed-off-by:`，地址为 `superagent@localhost` |
 | P7-6 | 同上 | `git -C <base clone> branch --list 'agent/*'`；`git branch -r` | 分支存在于**本地**；远端无同名分支 |
 | P7-7 | 同上 | 读回信 | 给出待合并分支与人工合并命令，且声明智能体未合并 |
-| P7-8 | 干净安装的 local 部署（**没有**人工配置 prepare） | 投一张写单，跑完后看 `<stateDir>\work\<工单>` | **本轮实测：目录被创建但为空（无 `.git`）**。`executor.prepare` 出厂默认是空串，而真实 profile 配的是 `git clone https://github.com/%DSH_SUPERAGENT_GITHUB_REPOSITORY%.git %DSH_SUPERAGENT_DIR%`——与 GitHub 变量绑死。所以 P7-5…P7-7 在干净安装上**不成立**，必须先给操作员一条本地基仓库的 prepare 配方；此前这几条是靠已删除的脚手架仓库撑绿的。读路径不受影响 |
+| P7-8 | 干净安装的 local 部署（**没有**人工配置 prepare） | 投一张写单，跑完后看 `<stateDir>\work\<工单>` | **已修复（2026-11-07，第 13 条）**：`mode: local` 且 `executor.prepare` 为空时，Executor 建立内置本地工作区——`git init -b main`、仓库级占位身份 `dsh-superagent <superagent@localhost>`、`main` 上一个空基座提交、`checkout -b agent/<工单短名>`，无远端。判据：目录含 `.git`、当前分支为 `agent/<工单短名>`、`git remote -v` 为空、worker 的 `commit -s` 带上述 `Signed-off-by`。改前记录（2026-11-06）：目录被创建但为空（无 `.git`），P7-5…P7-7 不成立。内置工作区只解决「干净安装也能交付」；要对着自己的代码改，仍把 prepare 指向本地基座（`docs/026` §2） |
 | P7-9 | 只设 `mode: local`、但**没有**把 GitHub 来源 disabled | `GET /orchestrator/api/state` | 健康项里**仍会出现** `github`，状态 `starting` 且不轮询。P7-1 的"健康项里没有 github"以"来源真的 disabled"为前置条件，两者不要混用（2026-11-06 实测差异） |
+| P7-10 | 默认部署（不写 `mode`） | 投一张写单前的准备阶段 | `mode` 默认仍是 `github`；prepare 为空时目录**仍为空**——内置工作区不会在 github 部署触发（`tests/local-workspace.spec.ts` 的判据用例锁定）。默认值切换与否见 `docs/026` §3 |
 
 ## 8. 依赖提示词的判据：默认值已带纪律，profile 仍要核对
 

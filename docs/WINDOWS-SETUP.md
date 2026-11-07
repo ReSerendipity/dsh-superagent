@@ -629,9 +629,9 @@ superagent profile 不引入自己的模型来源；它用 profile 的默认模�
 | --- | --- |
 | setup | 不再要求仓库与账号：不探测 `gh`、不解析部署，`setup.problem` 直接为 `null` |
 | 工作区 git 配置 | 照写，但**去掉** github.com 的凭据助手、SSH 改写与 `gh` 垫片；凭据校验也跳过 |
-| 提交身份 | 用占位地址 `superagent@localhost`（worker 带 `user.useConfigOnly`，没有身份就提交不了）；因为不推送，它永远不会到 GitHub |
+| 提交身份 | 仓库级占位身份 `dsh-superagent <superagent@localhost>`（worker 带 `user.useConfigOnly`，没有身份就提交不了）；因为不推送，它永远不会到 GitHub |
 | 交付 | `DSH_SUPERAGENT_DELIVERY=local`：worker 只提交到 `agent/<工单短名>`，**不 push、不开 PR**，在回信里给分支名、改动文件与 diff 摘要，由你自己合并 |
-| 代码来源 | `prepare` 指向你自己的**本地**仓库即可，不需要任何远端 |
+| 代码来源 | `prepare` 为空时（干净安装的默认），Executor 自动建**内置本地工作区**：`git init -b main` + 空基座提交 + `agent/<工单短名>` 分支，无远端。产出是自包含仓库；要对着**自己的代码**改，把 `prepare` 指向你的**本地**仓库（worktree 配方），不需要任何远端。默认 `github` 部署不受影响（`docs/026`） |
 
 首次使用会撞到两个静默门槛，**都实测过**：
 
