@@ -219,7 +219,7 @@ Windows 的系统代理在注册表 `HKCU\...\Internet Settings` 里，而 **git
 
 | 增量 | 位置 | 上游行为 | 我们的做法 | 状态 |
 |---|---|---|---|---|
-| 声明式配置 | `src/app/config-file.ts`、`deployment.ts` 的 `configPath` | 配置只在面板/`orchestrator.sqlite` | 新增 `configPath` 指向 JSON；启动时按块覆盖已存设置，未声明的块保持不变，格式错误 fail-open | ✅ 已实施，`docs/009` |
+| 声明式配置 | `src/app/config-file.ts`、`src/app/config-yaml.ts`、`deployment.ts` 的 `configPath` | 配置只在面板/`orchestrator.sqlite` | 新增 `configPath` 指向 JSON 或 YAML（扩展名决定解析器）；启动时按块覆盖已存设置，未声明的块保持不变，格式错误 fail-open 并带行号 | ✅ 已实施，`docs/009` |
 | Mode A 单人收件目录 | `src/sources/inbox.ts`（新增）、`tsdown.config.ts`/`package.json`/`cordis.patch.yml` 各加一行、`tests/inbox.spec.ts` | 事件入口只有 GitHub/飞书，二者都靠通知，而 GitHub Source 会丢弃智能体账号自己的事件（`sources/github.ts` 的 sameName 过滤），因此**派单者必须与智能体是两个账号** | 新增第三个 Source：本地收件目录里的 `.md` 文件即工单，归档移动本身是读游标，结果写 `done/*.reply.md`。上游过滤一行未改——Mode A 不走通知入口。**双账号由此从使用前提降为 Mode B（团队语义）的配置项** | ✅ 已实施，默认 `disabled: true`，profile 里启用；契约测试 1196 全绿 |
 | Source 实例命名 kind | `policy.ts` 的 `SourceInstanceSchema.kind`、`sources/registry.ts` | 设置里 Source 的 key 被当作 kind，一个 kind 只能一个实例 | Schema 增加可选 `kind`（缺省=id，旧配置语义不变）；registry 按实例解析 kind；**超过一个 deployment 实例时 setup 明确报错**而非静默用错仓库 | ✅ C1，C2/C3 见 `docs/010` |
 

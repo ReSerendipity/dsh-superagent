@@ -16,8 +16,8 @@ const absolute = (description: string) => s.string().pattern(/^(?:[A-Za-z]:[\\/]
 /** Plugin configuration of the dsh-superagent entry. Volatile fields apply without a restart because dsh-superagent reads them on each use; changing `stateDir` remounts the plugin. */
 export const Config = s.object({
   stateDir: absolute('Directory for the database, locks, worker shims, the agent\'s git configuration and, by default, the ticket directories.').required(),
-  // Optional: a JSON file of declarative settings applied at startup, so a team can keep them in version control.
-  configPath: s.string().description('Path to a declarative settings file (JSON) applied at startup; omitted blocks keep the stored settings.'),
+  // Optional: a JSON or YAML file of declarative settings applied at startup, so a team can keep them in version control.
+  configPath: s.string().description('Path to a declarative settings file (JSON or YAML) applied at startup; omitted blocks keep the stored settings.'),
   promptMaxChars: s.number().min(LIMITS.promptMaxChars.min).max(LIMITS.promptMaxChars.max).step(1).default(100000)
     .description('Largest saved prompt configuration, in characters.').volatile(),
   admissionContextMaxPages: s.number().min(LIMITS.admissionContextMaxPages.min).max(LIMITS.admissionContextMaxPages.max).step(1).default(10)

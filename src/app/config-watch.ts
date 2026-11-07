@@ -14,16 +14,20 @@ export type DeclarativeWatcher = { close(): void }
 const DEFAULT_DEBOUNCE_MS = 250
 
 /**
- * `onChange` runs once per settled change of `path`. A directory that cannot be watched (missing, no permission)
- * yields a watcher that does nothing and closes cleanly: the declarative file is fail-open by design, and a
- * watcher failure must never be louder than the setting it was meant to reload.
+ * `onChange` runs once per settled change of any of `path`'s names — the configured file and the extensions the
+ * loader accepts for the same stem, so saving a `.yaml` next to a `.json` configuration still reloads. A directory
+ * that cannot be watched (missing, no permission) yields a watcher that does nothing and closes cleanly: the
+ * declarative file is fail-open by design, and a watcher failure must never be louder than the setting it was
+ * meant to reload.
  */
 export function watchDeclarative(
-  path: string,
+  path: string | string[],
   onChange: () => void,
   options: { debounceMs?: number } = {},
 ): DeclarativeWatcher {
-  const name = basename(path)
+  const paths = Array.isArray(path) ? path : [path]
+  const directory = dirname(paths[0]!)
+  const names = new Set(paths.map(name => basename(name)))
   const debounceMs = options.debounceMs ?? DEFAULT_DEBOUNCE_MS
   let timer: NodeJS.Timeout | undefined
   let watcher: FSWatcher | undefined
@@ -38,9 +42,9 @@ export function watchDeclarative(
   }
 
   try {
-    watcher = watch(dirname(path), { persistent: false }, (_event, changed) => {
+    watcher = watch(directory, { persistent: false }, (_event, changed) => {
       if (closed) return
-      if (changed && String(changed) !== name) return
+      if (changed && !names.has(String(changed))) return
       if (timer) clearTimeout(timer)
       timer = setTimeout(() => {
         timer = undefined

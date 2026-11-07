@@ -45,7 +45,7 @@ import { health, type Health, type SourceContext, type SourceHost } from '../sou
 import { Sessions } from './sessions.ts'
 import { Settings } from './settings.ts'
 import { instancesOf } from '../policy.ts'
-import { loadDeclarative } from './config-file.ts'
+import { declarativeFileNames, loadDeclarative, resolveDeclarativePath } from './config-file.ts'
 import { watchDeclarative } from './config-watch.ts'
 import { sourceContextOf, type SourceContextDeps } from './source-context.ts'
 import type { ResourceHost } from './resources.ts'
@@ -257,25 +257,30 @@ export class Runtime extends Service implements SourceHost {
   }
   /**
    * Apply the declarative settings file the machine configuration names, so Sources, Policy, Execution and Prompts
-   * can live in version control. A malformed file is logged and ignored: a typo must not stop the service, and the
-   * panel keeps showing the settings that were already stored.
+   * can live in version control. JSON and YAML are both accepted and both end in the same validation, chosen by the
+   * file extension. A malformed file is logged and ignored: a typo must not stop the service, and the panel keeps
+   * showing the settings that were already stored.
    *
    * The file is watched from the first apply on, so saving an edit is enough: no service restart, no panel trip.
    * Only a change to the set of Source instances still costs one restart, because a Source's polling loop is mounted
    * with the plugin and cannot be added or removed underneath a running pass.
    */
   private applyDeclarativeSettings(): void {
-    const path = this.machine.configPath
-    if (!path) return
+    const configured = this.machine.configPath
+    if (!configured) return
     if (!this.declarativeWatched) {
       this.declarativeWatched = true
-      const watcher = watchDeclarative(path, () => {
+      const watcher = watchDeclarative(declarativeFileNames(configured), () => {
         if (this.closing()) return
-        this.ctx.logger.info('dsh-superagent: %s changed; re-applying the declarative settings', path)
+        this.ctx.logger.info('dsh-superagent: %s changed; re-applying the declarative settings', configured)
         this.applyDeclarativeSettings()
       })
       this.disposers.push(() => { watcher.close() })
     }
+    // The extension of the file that exists picks the reader: `.yaml`/`.yml` or JSON. The configured name wins when
+    // several formats exist side by side.
+    const path = resolveDeclarativePath(configured)
+    if (path !== configured) this.ctx.logger.info('dsh-superagent: using %s for the configured %s', path, configured)
     const current = this.store.settings()
     const result = loadDeclarative(path, current)
     if ('error' in result) { this.ctx.logger.warn('dsh-superagent: %s', result.error); return }

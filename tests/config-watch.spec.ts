@@ -3,6 +3,7 @@ import { mkdtemp, rename, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
+import { declarativeFileNames } from '../src/app/config-file.ts'
 import { watchDeclarative } from '../src/app/config-watch.ts'
 
 /** Resolve once `until()` is true, or fail the test after `ms`. Watching is asynchronous, so polling beats sleeping. */
@@ -65,6 +66,23 @@ it('collapses a burst of events from one save into a single callback', async () 
     await until(() => fired >= 1)
     await settle(150)
     expect(fired).toBe(1)
+  } finally {
+    watcher.close()
+    await rm(dir, { recursive: true, force: true })
+  }
+})
+
+it('fires for a .yaml sibling of the configured file, so a format swap still reloads', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'dsh-watch-'))
+  const configured = join(dir, 'superagent.settings.json')
+  const yaml = join(dir, 'superagent.settings.yaml')
+  await writeFile(configured, '{}', 'utf8')
+  let fired = 0
+  // The runtime watches every name the loader accepts for the configured stem, not only the configured extension.
+  const watcher = watchDeclarative(declarativeFileNames(configured), () => { fired++ }, { debounceMs: 10 })
+  try {
+    await writeFile(yaml, 'executor:\n  maxWorkers: 2\n', 'utf8')
+    await until(() => fired >= 1)
   } finally {
     watcher.close()
     await rm(dir, { recursive: true, force: true })

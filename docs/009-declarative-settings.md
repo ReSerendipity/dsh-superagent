@@ -2,13 +2,13 @@
 
 上游把 Sources、Policy、Execution 和 Prompts 都交给面板管理，配置存在 DSH 的 settings 存储里（`orchestrator.sqlite`）。这对一个人试用够用，对**团队**不够：改配置没法 review、没法 diff、换机器要手点一遍、也说不清"上周为什么它不接单"。
 
-这一章描述我们的增量：**把配置变成一个可以进版本库的 JSON 文件**，启动时应用。
+这一章描述我们的增量：**把配置变成一个可以进版本库的 JSON 或 YAML 文件**，启动时应用。
 
-> 这是本适配版 的扩展，不在官方原型里。实现只有约 60 行，坐标 `src/app/config-file.ts`，并在 `docs/WINDOWS-DELTA.md` 里记为增量项。
+> 这是本适配版 的扩展，不在官方原型里。实现坐标 `src/app/config-file.ts`（加载与合并）与 `src/app/config-yaml.ts`（YAML 子集），并在 `docs/WINDOWS-DELTA.md` 里记为增量项。
 
 ## 1. 怎么启用
 
-1. 写一个 JSON 文件，放在你愿意的地方（推荐随仓库：`<checkout>/superagent.settings.json`）。
+1. 写一个 JSON 或 YAML 文件，放在你愿意的地方（推荐随仓库：`<checkout>/superagent.settings.json` 或 `superagent.settings.yaml`；**扩展名决定解析器**：`.yaml` / `.yml` 走 YAML，其余按 JSON）。
 2. 在 profile 的机器配置里指出它的绝对路径：
 
 ```yaml
@@ -23,7 +23,13 @@
 
 ## 2. 文件格式
 
-**是 JSON，不是 YAML**，原因很实际：项目已有依赖里没有 YAML 解析器，为一个配置文件引入新依赖不值得；JSON 同样可 diff、可 review、可被 CI 校验。任何键都是可选的——**没写的块保持面板里已存的值**。
+**JSON 或 YAML，扩展名决定解析器**。`.yaml` / `.yml` 走仓库自带的受限 YAML 子集（`src/app/config-yaml.ts`），其余按 JSON 解析；两种格式都先解析成普通对象，再走**同一条** `mergeDeclarative()` + `SettingsSchema` 校验路径，所以 `$prune` 与所有约束在两种格式下行为一致。
+
+手写解析器而不是引依赖，原因还是同一条：`lib/` 是提交进仓库的构建产物，打包一个 YAML 库会让发布物多出上百 KB，并带来第三方许可证的保留义务。
+
+子集支持：块映射与块序列（含 `- key: value`）、缩进嵌套、行内 `[a, b]` 与 `{a: b}`、单/双引号与转义、`true/false/null/~` 与数字、行尾 `#` 注释、`|` 与 `>` 块标量。**不支持**：tab 缩进、锚点/别名、合并键 `<<`、标签 `!!`、多文档 `---`/`...`、复杂键 `? `、重复键——遇到这些一律报错并给出所在行（`line N, column M`），而不是猜一个结果。
+
+任何键都是可选的——**没写的块保持面板里已存的值**。
 
 ```json
 {
@@ -41,6 +47,26 @@
     "maxWorkers": 3
   }
 }
+```
+
+同一份配置的 YAML 写法：
+
+```yaml
+sources:
+  github:
+    enabled: true
+    config:
+      repository: acme/widgets
+      cli: C:/tools/gh/bin/gh.exe
+policy:
+  sources:
+    github:
+      allowed:
+        - id: alice
+        - id: bob
+executor:
+  prepare: C:/path/to/prepare-ticket.cmd
+  maxWorkers: 3
 ```
 
 字段名与面板/管理 API 完全一致（见 `docs/006-deployment.md` 的 blocks 一节），因为校验复用的是同一份 `SettingsSchema`。
@@ -62,7 +88,9 @@
 
 ## 5. 失败行为
 
-**fail-open**：文件读不到、不是合法 JSON、或字段校验失败时，只写一条 warning 日志（`dsh-superagent: The declarative settings file …`），服务继续用已存设置启动。
+**fail-open**：文件读不到、不是合法 JSON / YAML、或字段校验失败时，只写一条 warning 日志（`dsh-superagent: The declarative settings file …`），服务继续用已存设置启动。
+
+错误文案带位置：YAML 的解析错误是 `… not valid YAML (<path>): line N, column M: <原因>`；校验失败会回查出错键的行号，形如 `eval.mode (line 4): …`（行号来自解析时记录的 `路径 → 行号`，JSON 文件只报路径，不报行号）。
 
 理由：配置是给人改的，一个逗号不该让整个智能体停机。代价是"改了没生效"——所以排障第一条永远是看日志里那行 warning。面板仍显示实际生效的设置，可与文件对照。
 
@@ -75,16 +103,16 @@
 ## 7. 尚未做
 
 - ~~不支持热加载：改文件需重启服务。~~ → **已支持（2026-11-07）**：服务启动时把该文件的**父目录**挂上 `fs.watch`（`src/app/config-watch.ts`），按文件名过滤、去抖动（一次保存会连发多个事件），命中后重跑一遍本文件的应用逻辑（`Runtime.applyDeclarativeSettings()`），**不需要重启服务、也不需要进面板**。三处细节是刻意的：
-  - **监听目录而不是文件**：VS Code / Notepad++ 这类编辑器是「写临时文件再 rename 覆盖」，针对文件句柄的 watch 会在 rename 后失效并静默死掉；监听目录能跨过 rename。
+  - **监听目录而不是文件**：VS Code / Notepad++ 这类编辑器是「写临时文件再 rename 覆盖」，针对文件句柄的 watch 会在 rename 后失效并静默死掉；监听目录能跨过 rename。**按候选名过滤**：配置路径本身加上同 stem 的 `.yaml` / `.yml`，保存任一都会重载（同名并存时显式 `configPath` 优先，不会悄悄换格式）。
   - **改坏了不留伤**：新内容解析失败时只写 warning，沿用上一次生效的设置（fail-open 不变）。
   - **改实例集合仍重启一次**：Source 的轮询循环随插件挂载，无法在运行中的 pass 下面热插拔；此时日志会写明 `changed the Source instances (a -> b); restarting to mount them`。所以「热加载」的范围是策略/执行/提示词等非实例字段，实例集合的增删仍是一次重启——这不是退步，是把原先「什么都要重启」收窄到「只有这一种要重启」。
-- 不支持 YAML。
+- ~~不支持 YAML。~~ → **已支持（2026-11-07）**：扩展名 `.yaml` / `.yml` 走 `src/app/config-yaml.ts` 的受限子集，其余仍按 JSON；两种格式产出普通对象后走同一个 `mergeDeclarative()` + `SettingsSchema` 校验，等价性由 `tests/config-file.spec.ts` 逐字段断言（含 `$prune`）。行号：解析错误由解析器给出 `line/column`，校验失败按「路径 → 行号」回查。不支持锚点/别名/合并键/标签/多文档/复杂键——遇到即报错，不猜。
 - 不写回：面板改动不会同步进文件（单向：文件 → 存储）。
 - ~~未提供 JSON Schema 文件给编辑器自动补全~~ → **已提供（2026-11-07）**：`schema/declarative-settings.schema.json`，由 `SettingsSchema` **生成**（`src/app/config-schema.ts` + `scripts/export-settings-schema.ts`），不是手写的副本。用法见 §10。
 
 ## 8. 示例文件
 
-仓库里有一份带占位符的模板：`windows-app/superagent.settings.example.json`。复制它、填好路径与账号，再把 `configPath` 指向你的副本即可。
+仓库里有一份带占位符的模板：`windows-app/superagent.settings.example.json`。复制它、填好路径与账号，再把 `configPath` 指向你的副本即可；要用 YAML 就把副本改名为 `.yaml` 并按 §2 的子集重写（同一份配置的两种写法在 §2 各有一份）。
 
 ## 9. `$prune`：删除也需要声明
 
@@ -102,6 +130,13 @@
 - `$prune.sources`：要删除的 Source 实例 id 列表
 - 删除先于合并执行，所以同一份文件里既删又改是确定的
 - 只在启动时生效，与其它块一致
+- **YAML 下完全相同**：`$prune` 是同一个映射里的一个键，解析结果保留键的原始顺序，剥离 `$` 前缀发生校验之前，两条路径共用一份代码
+
+```yaml
+$prune:
+  sources:
+    - acme-second
+```
 
 ## 执行块新增的运行时段落
 
@@ -133,4 +168,5 @@
 - **schema 是生成的**：改了 `SettingsSchema` 里的字段后跑 `node --experimental-transform-types scripts/export-settings-schema.ts` 重新生成。`tests/config-schema.spec.ts` 会比对「仓库里的文件」与「现场重新生成的结果」，忘记重新生成时它**会红**——这样「文件存在」与「文件是当前的」不会被混为一谈。
 - **三条约束写进了 schema**：每个块都是可选的（`required` 为空，所以只声明 `policy` 是合法的）；顶层未知键被拒（`policies` 这种拼写错误会在编辑器里报错，而不是悄悄保留已存块）；`$prune` 只有一个合法子键 `sources`。
 - **`default` 只是提示**：schema 里保留了字段默认值供补全展示，但 JSON Schema 的 `default` 不参与校验；真正生效的默认值仍由 `SettingsSchema` 在解析时填。
+- **YAML 文件没有内置补全**：这份 schema 针对 JSON；VS Code 内置的 YAML 支持不会读 `$schema`，要提示需另装 YAML 扩展并按块名映射，或直接用 JSON 版本。校验本身不受影响——两种格式都走 `SettingsSchema`。
 
