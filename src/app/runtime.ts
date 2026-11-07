@@ -28,6 +28,8 @@ import { MasterAssessor } from './assessment.ts'
 import { KV } from '../kv.ts'
 import { Store } from './store.ts'
 import { evalsHealth } from './views/overview.ts'
+import { executorLoad } from './views/tickets.ts'
+import { INSTANCE_STATUS_INTERVAL_MS, INSTANCE_STATUS_SCHEMA, touchInstanceStatus, writeInstanceStatus, type InstanceStatus } from './instance-status.ts'
 import { TextCache } from './cache.ts'
 import { Effects } from './effects.ts'
 import { Prompts } from './prompts.ts'
@@ -98,6 +100,11 @@ export class Runtime extends Service implements SourceHost {
   private watchdog?: WatchdogLoop
   /** The snapshot the last digest was built from, so an unchanged system costs no model turn. */
   private watchdogPrevious?: import('./watchdog.ts').WatchdogSnapshot
+  /** The interval that publishes `instance-status.json` and the last content it wrote, so an unchanged system is only touched. */
+  private statusTimer?: ReturnType<typeof setInterval>
+  private statusText?: string
+  private statusWarned = false
+  private readonly startedAt = new Date().toISOString()
   private readonly sourceDeps: SourceContextDeps
   private readonly toolHost: MainToolsHost & ExecutorToolsHost
   /** Non-zero while a main-Session tool is executing an Engine command, suppressing self-triggered domain event notices. */
@@ -199,6 +206,11 @@ export class Runtime extends Service implements SourceHost {
         requestPass: () => { passes.request() }, sendReplies: () => outbox.sent(),
         quietly: run => { this.quiet++; try { return run() } finally { this.quiet-- } } }
       this.ready = this.initialize()
+      // The cross-instance viewer reads this file instead of opening our database, so start publishing before the
+      // asynchronous startup finishes: an instance waiting for setup is exactly one an operator wants to see.
+      this.publishStatus('starting')
+      this.statusTimer = setInterval(() => { this.publishStatus('running') }, INSTANCE_STATUS_INTERVAL_MS)
+      this.statusTimer.unref?.()
     } catch (error) {
       // Release the database and state lock if initialization fails so an in-process restart can reacquire them.
       try { opened?.close() } finally { release() }
@@ -382,6 +394,44 @@ export class Runtime extends Service implements SourceHost {
       guidance: this.store.settings().executor.watchdogGuidance,
     }
   }
+  /**
+   * Publishes what other instances' viewers may read. Content is rewritten only when it changes; otherwise the mtime
+   * is touched, which is the heartbeat the viewer measures. Nothing here feeds a Watchdog decision — the snapshot is
+   * only summarised (counts, no titles) and the loop's own schedule is reported as it already stands.
+   */
+  private publishStatus(state: InstanceStatus['state']): void {
+    try {
+      const settings = this.store.settings()
+      const snapshot = this.watchdogSnapshot()
+      const status: InstanceStatus = {
+        schema: INSTANCE_STATUS_SCHEMA,
+        name: process.env.SUPERAGENT_INSTANCE || null,
+        pid: process.pid,
+        startedAt: this.startedAt,
+        writtenAt: new Date().toISOString(),
+        state,
+        health: this.board.all,
+        load: { ...executorLoad(this.store, this.executor.activeCount()), maxWorkers: settings.executor.maxWorkers },
+        paused: this.paused(),
+        setup: { configured: this.setup.configured(), problem: this.setupProblem
+          ? { place: this.setupProblem.place, code: this.setupProblem.code, detail: this.setupProblem.detail } : null },
+        watchdog: { everyMinutes: settings.executor.watchdogMinutes, stallMinutes: settings.executor.watchdogStallMinutes,
+          lastTickAt: this.watchdog?.lastTickAt ?? null },
+        tickets: { open: snapshot.tickets.length, stalled: snapshot.tickets.filter(ticket => ticket.stalled).length },
+        configPath: this.machine.configPath ?? null,
+      }
+      const content = JSON.stringify({ ...status, writtenAt: '' })
+      if (content === this.statusText) { touchInstanceStatus(this.machine.stateDir); return }
+      writeInstanceStatus(this.machine.stateDir, status)
+      this.statusText = content
+    } catch (error) {
+      // One warning per process: a state directory that cannot hold the file must not flood the log every interval.
+      if (!this.statusWarned) {
+        this.statusWarned = true
+        this.ctx.logger.warn('dsh-superagent could not publish its instance status: %s', String(error))
+      }
+    }
+  }
   private httpHost(): HttpHost {
     const runtime = this
     const { store, sources, prompts, sessions, settings, engine, executor, health, machine, masterId, ready, sourceLinks, setup, passes } = this
@@ -394,6 +444,9 @@ export class Runtime extends Service implements SourceHost {
   /** Idempotent stop; concurrent or repeated calls share the same shutdown promise. */
   stop(): Promise<void> { return this.stopping ??= this.shutdown() }
   private async shutdown(): Promise<void> {
+    if (this.statusTimer) clearInterval(this.statusTimer)
+    this.statusTimer = undefined
+    this.publishStatus('stopping')
     this.closingFlag = true; const passes = this.passes.stop(); this.stopped.abort()
     try {
       this.assessor.stop()

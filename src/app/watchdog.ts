@@ -100,6 +100,8 @@ export const watchdogProblems = (health: Readonly<Record<string, { state: string
  */
 export class WatchdogLoop {
   private timer?: ReturnType<typeof setInterval>
+  /** When `tick()` last ran; read by the instance status file, never used to decide whether to tick. */
+  lastTickAt: string | null = null
   constructor(private readonly host: {
     everyMinutes: () => number
     digest: () => string
@@ -121,6 +123,7 @@ export class WatchdogLoop {
   /** One digest delivery; public so a restart or a test can drive it without waiting for the interval. */
   async tick(): Promise<void> {
     if (this.host.everyMinutes() <= 0) return
+    this.lastTickAt = new Date().toISOString()
     try {
       const text = this.host.digest()
       if (!text) return

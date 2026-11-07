@@ -77,7 +77,14 @@ set "GH_CONFIG_DIR=%USERPROFILE%\.dsh\state\<instance>\gh-config"
 ## 5. 尚未做（后续）
 
 1. **桌面应用的多实例管理**：现在第二个实例要手工起（命令行）。应用侧应提供「实例列表 / 新建 / 启停 / 打开窗口」，每个实例一条记录（profile、stateDir、端口、配置路径）。
-2. **实例级 Watchdog 的统一视图**：目前每个实例的 Watchdog 各管自己；若要多实例总览，需要一个更外层的观察者（不属于任何单实例）。
+2. **实例级 Watchdog 的统一视图** —— **已做（2026-11-07）**：新增只读聚合器 `src/app/instances-view.ts`（独立入口
+   `lib/instances-view.js --instances-status [--json]`，不属于任何单实例）。数据只来自 `<安装根>/config/instances.json`、
+   各 `<stateDir>/instance-status.json`（Runtime 每 10 s 发布：内容变化才以临时文件 + rename 原子重写，未变化只
+   `utimesSync` 刷新 mtime 作为心跳；`schema: 1` 版本化，读者以 mtime 判活）与 `<stateDir>.lock` 的 stat 加 pid 存活
+   检查；不读日志、不打开实例 sqlite、不抢锁、不启停实例；仅当 status 缺失时，才对记录里的 `port` 做一次只读
+   `GET state` 回退。产出 `InstanceReport[]`（健康/负载/暂停/工单计数/锁与心跳年龄），可直接供跨实例健康汇总与实例
+   管理 UI 复用；各实例自己的 Watchdog 决策逻辑未改动。单测 `tests/instances-view.spec.ts`；两个探针实例（一活一死）
+   聚合前后 `.lock` mtime、sqlite-wal mtime、目录文件清单与 PID 集合均不变，证据见 `docs/021` §8。
 3. **端口冲突** —— **已做（2026-11-07）**：应用启动时先探测钉住的端口（实例记录 `port` 或 `SUPERAGENT_PORT`），
    被占则把 overlay 写成 `0`（系统分配）并在日志/启动页说明。**刻意不回一个「刚探到的空闲号」**：
    探针要 bind→close 才能确认空闲，那中间留着一个被抢的窗口；写 0 让内核在后端 bind 的瞬间挑，

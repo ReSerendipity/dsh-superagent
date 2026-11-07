@@ -1,5 +1,6 @@
-import { C as ZodObject, D as output, S as ZodNumber, T as ZodString, b as ZodDefault, k as $strict, n as SourceKind, r as SourceContext, t as DeliveredMessage } from "./kind-BcInLoDA.js";
+import { _ as output, c as ZodObject, f as ZodString, r as ZodDefault, s as ZodNumber, x as $strict } from "./schemas-lx-F2nnt.js";
 import { U as Trigger, l as OutboundMessage } from "./intake-TNIkqilh.js";
+import { n as SourceKind, r as SourceContext, t as DeliveredMessage } from "./kind--8woUEex.js";
 import { Context } from "@deepseek-ai/cordis";
 //#region src/sources/inbox.d.ts
 declare const InboxConfigSchema: ZodObject<{
