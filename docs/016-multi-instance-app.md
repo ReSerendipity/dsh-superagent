@@ -101,11 +101,11 @@ Superagent.exe --list-instances   # 打印实例记录（JSON）后退出，不�
 Superagent.exe --manage           # 直接打开管理窗口
 ```
 
-实测：`--list-instances` 打印出两条记录（含 `ghConfigFrom`）；`--manage` 启动后日志出现 `[instances] window ready: Superagent 实例`，窗口枚举也确认该窗口可见。管理窗口内的按钮点击属于 GUI 交互，本会话无法模拟，已在下节标注。
+实测：`--list-instances` 打印出两条记录（含 `ghConfigFrom`）；`--manage` 启动后日志出现 `[instances] window ready: Superagent 实例`，窗口枚举也确认该窗口可见。管理窗口的按钮点击见 §8 第 3 条的真实鼠标实测补记。
 
 ## 8. 尚未做
 
 1. 实例级总览（跨实例健康/Watchdog 汇总）：需要实例之外的观察者
 2. 端口分配：应用启动时会先探测钉住的端口（实例记录 `port` 或 `SUPERAGENT_PORT`），被占则把 overlay 写成 `0`（系统分配）并在日志/启动页说明——见 `docs/015` §5 第 3 条与 `windows-app/port-probe.js`（6 例单测）。**仍缺**的是多实例同时在跑时把"谁占了谁的端口"做成显式视图，目前只有单次启动时的探测与回退
-3. 管理窗口的按钮点击未经真实鼠标验证（数据通路已用 `--list-instances` 验证）
+3. 管理窗口的真实鼠标验证（2026-11-07 补记）：`Superagent.exe --no-sandbox --force-renderer-accessibility --manage` 打开管理窗口，UIA 树读到完整页面——标题「Superagent 实例 · 一个上下文边界一个窗口」、一行 `Main` / `default`、状态目录 `C:/Users/Doro/AppData/Local/Doubao/User Data/Default/.doubao/agent_mode/workspace/.sessions/38451821795853314/agents/m_0cw38Ay1iWk/scan/dsh-instance-test`、一个「打开」按钮；与 `--list-instances` 的 JSON 逐项一致，唯一差异是 JSON 的 `port: 0` 没有在窗口里渲染。用真实鼠标点了表格行（`element 13`）与标题（`element 10`）两个只读区域：点后按钮文字仍为「打开」，`config/instances.json` 的 mtime（`2026-11-07T16:15:31`）与 sha256 未变，没有新增 `Superagent.exe` 实例进程，`app.log` 也没有 `[instances] opened instance`。**窗口里唯一的按钮是「打开」，它 `spawn` 一个新的 `--instance default` 进程（真实状态改变），按边界未点，留给业主在场时验。** 另：本机经 RayLink 远程会话，DWM 与 `CopyFromScreen` 对该窗口内容恒为全黑，故本次以 UIA 树 + 文件/进程/日志证据代替像素证据；窗口本身已正常加载（`[instances] window ready: Superagent 实例`）
 4. DSH **workspace 列表是跨实例共享的**（存在 `~/.dsh` 而非 `stateDir`），所以侧栏会看到别的实例创建的 workspace；这不影响状态隔离，但界面观感需要后续收敛
