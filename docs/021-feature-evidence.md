@@ -325,9 +325,11 @@ dsh plugin --profile <name> add "file:<abs>/dist/dsh-superagent-0.3.0.tgz"
 | 控制回路/分片可在面板设置 | `src/client/execution.tsx`、`src/policy.ts` | 单测：`tests/panel-settings.spec.tsx`；实测：`GET /settings` 的 executor 块含四个键 |
 | 存算分离的接缝（只留接口） | `src/app/state-store.ts`、`src/app/source-context.ts` | 单测：`tests/state-store.spec.ts`（3） |
 
-## 3.1 最外层无人值守（进程级监督，Windows 原生）
+## 3.1 最外层无人值守（进程级监督，Windows 原生；可选，仅 CLI 无人值守路径）
 
 > 上游 `docs/006` 与本手册 §8.6 只写了"建议在你自己的 profile 里每小时巡检一次"，并把"不注册 Windows 服务、注销/重启后不会自动恢复"列为已知缺口。这一层把那句话变成能装、能跑、能自己死的东西。
+>
+> **适用范围**：这是可选项，只服务 CLI 无人值守路径（`profile superagent`、端口 3082）。官方应用内插件路径不需要它——宿主由应用自己启停；两条路共用 `stateDir` 时插件锁只允许一个实例，应用持锁期间 guard 起的后端无法激活插件，且它的 `status` 监督不到应用的后端。
 
 | 声称的能力 | 代码 | 证据 |
 |---|---|---|
@@ -335,12 +337,14 @@ dsh plugin --profile <name> add "file:<abs>/dist/dsh-superagent-0.3.0.tgz"
 | 重启失败计数有上限，到顶就停手并升级给人，绝不 `taskkill` | 同上（`MaxFailedRestarts`，默认 3） | 实测：`last-state.json` 的 `failedRestarts` 只在真实失败时 +1；恢复后归零 |
 | 启动期瞬态不算一次失败重启 | 同上（非零重启后 45 秒宽限再探） | 实测：修复前杀后端会留下一条 `restart-failed-1` 且 `health: null`；修复后同场景直接 `restart recovered` → `RESOLVED` |
 | 告警按签名去重，不刷屏；恢复时补一条 RESOLVED | 同上（`Raise`/`Resolve-Alert` + `alerts.log`） | 实测：`alerts.log` 同一 `signature` 只出现一次 `ALERT`，恢复时成对出现 `RESOLVED` |
-| 登录即拉起后端，之后每 15 分钟一次 tick | `scripts\dsh-superagent-guard.ps1` | 实测（2026-11-05 11:29）：`watchdog.log` 依次出现 `GUARD loop started pid=12284 interval=15m` → 一个 tick `ok` → 进入 900 秒休眠；`loop.pid` 内容与进程 pid 一致 |
+| 启动即拉起后端，之后每 15 分钟一次 tick（仅 CLI 路径） | `scripts\dsh-superagent-guard.ps1` | 实测（2026-11-05 11:29，**手工启动**）：`watchdog.log` 依次出现 `GUARD loop started pid=12284 interval=15m` → 一个 tick `ok` → 进入 900 秒休眠；`loop.pid` 内容与进程 pid 一致。**「注销→重登后自动拉起」未实测**，属可选验收，见本手册 §12.2 |
 | 单实例：第二个启动者不并存 | 同上（`loop.pid` + `Get-Process` 存活判定） | 实测：已有循环在跑时再启动 guard，打印 `guard already running (pid 12284)` 并**退出 0**，`loop.pid` 未被覆盖；进程消失后启动者可正常接管（pid 死了就重写） |
 | 人为 `stop` 不被复活；`disabled` 标记能停掉循环 | 同上（`--respect-stop` + `disabled` marker） | 契约：`scripts/dsh-superagent` 在 `--respect-stop` 且动作是 start/restart 时先查 `manually-stopped` 标记，命中就打印 `Intentional stop is active; automatic recovery skipped.` 并**在 stop 之前返回 0**；实测（2026-11-05 11:3x）：手工放标记 → `--respect-stop restart` 走上述分支、后端 3082 与同一 PID 全程未动、撤标记；`disabled` 标记存在时启动 guard → `watchdog.log` 记 `GUARD disabled marker found; loop exits`、当场退出并自删 `loop.pid` |
 | 双击安装、免管理员、不进注册表机器项 | `scripts\install-guard-startup.cmd` | 实测：脚本自身对缺失的 guard/pwsh 会报错并 `pause`；产物是 Startup 文件夹里一个隐藏窗口 VBS。**开机自启需操作员本人双击一次**（自动化上下文对 Startup 与计划任务均被写保护拒绝） |
 
 状态目录：`%APPDATA%\Superagent\watchdog\`（`last-state.json`、`alerts.log`、`watchdog.log`，日志超过 1 MiB 自动截尾）。
+
+这套值守是**可选项**，只对 CLI 无人值守路径有意义；应用内路径下应用自己启停宿主，guard 既监督不到应用的后端，也会与同一 `stateDir` 的插件锁互斥。
 
 ## 3.2 编排纪律注入（面板提示词，非仓库代码）
 

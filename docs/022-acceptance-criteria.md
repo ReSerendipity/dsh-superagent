@@ -65,7 +65,7 @@
 | P2-2 | 版本化 | 读提示词 revision 历史 | 每次保存产生不可变版本；当前 revision 号与声称一致 |
 | P2-3 | skill 注入 | 读回 orchestration-discipline 团队 skill | 内容读回与写入逐字节一致（不靠"保存成功"的返回码） |
 
-## 3. Phase 3 — 值守闭环
+## 3. Phase 3 — 值守闭环（可选，仅 CLI 无人值守路径）
 
 | # | 前置断言 | 操作 | 后置判据 |
 |---|---|---|---|
@@ -73,10 +73,10 @@
 | P3-2 | 四态处置正确 | 分别构造 exit 0/1/2/3 | 0→`RESOLVED`；1→`restart --respect-stop` 且失败计数 +1；**2/3 只告警、绝不重启** |
 | P3-3 | 告警不刷屏 | 同一故障连跑多 tick | `alerts.log` 同一签名只出现一次 `ALERT`，恢复时成对 `RESOLVED` |
 | P3-4 | 瞬态不虚计 | 非零重启后 | 宽限复探命中则不计失败；`last-state.json` 的 `failedRestarts` 恢复后归 0 |
-| P3-5 | 三条死亡路径 | 分别触发 | 注销结束 / `disabled` 标记退出并自删 `loop.pid` / 人为 `stop` 不被复活（`Intentional stop is active`） |
-| P3-6 | 单实例 | 循环在跑时二次启动 | 打印 `guard already running (pid …)`、退出 0、pid 文件未被覆盖 |
+| P3-5 | 三条死亡路径（仅 CLI 路径） | 分别触发 | 注销结束 / `disabled` 标记退出并自删 `loop.pid` / 人为 `stop` 不被复活（`Intentional stop is active`） |
+| P3-6 | 单实例（仅 CLI 路径） | 循环在跑时二次启动 | 打印 `guard already running (pid …)`、退出 0、pid 文件未被覆盖 |
 
-> P3-5 的"注销→登录后自动拉起"依赖操作员本人安装启动项，**自动化上下文无法代验**；该项在未安装期间必须记"未跑"，不得记"通过"。
+> P3-5 的"注销→登录后自动拉起"依赖操作员本人安装启动项，**自动化上下文无法代验**。本条属于 **CLI 无人值守路径的可选验收，不阻塞官方应用路径的交付**：应用内路径下宿主由应用自己启停，guard 与插件共用 `stateDir`/插件锁（应用持锁期间无法激活插件），且 guard 监督不到应用的后端。未安装期间记"未实测"，不得记"通过"。
 
 ## 4. Phase 4 — 本地收件目录 Source
 

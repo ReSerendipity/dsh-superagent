@@ -8,6 +8,8 @@
 #   3) `scripts\dsh-superagent.cmd stop` writes the manual-stop marker, which every tick
 #      honours through --respect-stop, so the guard never resurrects an intentional stop.
 # Single instance: a pid file in the same directory; a second starter exits if the pid lives.
+# Optional: CLI unattended path only. For the in-app plugin path the app starts its own DSH host,
+# and the shared stateDir/plugin lock means this guard cannot activate the plugin while the app holds it.
 $ErrorActionPreference = 'Continue'
 $Repo = Split-Path -Parent (Split-Path -Parent $MyInvocation.MyCommand.Path)
 $Tick = Join-Path $Repo 'scripts\dsh-superagent-watchdog.ps1'

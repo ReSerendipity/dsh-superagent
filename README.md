@@ -115,7 +115,7 @@ Windows 上，让它能像普通软件一样安装、启动、常驻，并把设
 
 完整清单与合并方法见 [`WINDOWS-DELTA.md`](docs/WINDOWS-DELTA.md)。
 
-- **Windows 平台层**：batch 垫片、`cmd.exe /d /s /c`、服务钩子、watchdog 四态 + guard 循环；不依赖 WSL/tmux/Python
+- **Windows 平台层**：batch 垫片、`cmd.exe /d /s /c`、服务钩子、watchdog 四态 + guard 循环（可选，仅 CLI 无人值守路径；应用内路径由应用启停宿主）；不依赖 WSL/tmux/Python
 - **寄住与安装**：插件进官方应用 / 独立 profile；产物自包含依赖；tarball + sha256 一条命令
 - **面板**：介绍页、一行运行判读、面板内派单、人话策略编辑器、提示词风格预设、首跑三步卡、标题旁术语表
 - **交付纪律**：回信由投递凭据重建（A-9 根治）、署名与共同作者 trailer、local 模式不声称有 PR

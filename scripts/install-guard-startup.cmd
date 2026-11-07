@@ -6,6 +6,7 @@ rem (start the backend at logon + one watchdog tick every 15 minutes) runs on ev
 rem No admin, no Task Scheduler (this environment refuses it), no registry machine keys.
 rem Uninstall: delete the VBS from the Startup folder, or drop a "disabled" file in
 rem   %APPDATA%\Superagent\watchdog  (the running loop exits at its next tick).
+rem Optional: CLI unattended path only. The in-app plugin path does not need this; the app starts its own host.
 set "REPO=%~dp0"
 set "REPO=%REPO:~0,-1%"
 set "GUARD=%REPO%\scripts\dsh-superagent-guard.ps1"

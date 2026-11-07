@@ -91,7 +91,7 @@ dsh-superagent 是 **一个 GitHub 仓库的常驻编码智能体**，作为 Dee
 | 被操作的仓库 | `github.com/<owner>/<name>` + 本地 clone（供 `git worktree` 使用） | ⏳ 需要你指定（试验田请用可折腾的小仓，**不要用生产仓**） |
 | 工单目录 | `stateDir\work\<工单短名>-<id前12位>\`（默认） | 🔧 |
 | Mode A 收件目录 | `stateDir\inbox\`（投放处）+ `stateDir\inbox\done\`（归档 + 回信 `<文件>.reply.md`） | ✅ 本机已启用并端到端跑通 |
-| 外层值守 | `scripts\dsh-superagent-watchdog.ps1`（一次 tick）、`scripts\dsh-superagent-guard.ps1`（登录后每 15 分钟）、`scripts\install-guard-startup.cmd`（双击装自启）；状态在 `%APPDATA%\Superagent\watchdog\` | ✅ 脚本已实弹验证；⏳ 自启需本人双击安装（§8.6） |
+| 外层值守（**可选，仅 CLI 无人值守路径**） | `scripts\dsh-superagent-watchdog.ps1`（一次 tick）、`scripts\dsh-superagent-guard.ps1`（登录后每 15 分钟）、`scripts\install-guard-startup.cmd`（双击装自启）；状态在 `%APPDATA%\Superagent\watchdog\` | ✅ 脚本逻辑已实弹验证；⏳ 登录自启未实测（需操作员本人注销重登；应用内路径下与插件锁互斥且监督不到应用后端，见 §8.6） |
 
 ### 1.3 三条运行路径（用途不同，别混用）
 
@@ -106,6 +106,8 @@ dsh-superagent 是 **一个 GitHub 仓库的常驻编码智能体**，作为 Dee
 | 状态 | 侧栏「DSH-Superagent」页 + 插件页组件状态 | 窗口内可见 + `app.log` | `status` 的退出码 0/1/2/3 |
 
 > 三条路**共用 `stateDir` 时同一时间只能跑一条**（`Lock file is already being held`）；各自用不同 `stateDir` 才能并行，但那样会出现两套工单与策略。本机现在走第一条；`superagent` profile 已停住，外壳已移除，`stateDir` 由应用侧独占。
+>
+> §8.6 的 guard **只服务第三条路（CLI 无人值守）**，启动的是 `profile superagent` 的 DSH 后端。第一条路的宿主由应用自己启停；两条路共用同一 `stateDir` 时插件锁只允许一个实例，guard 起的后端在应用持锁期间无法激活插件，且它的 `status` 只看 CLI 的 `service.pid` 与 3082，监督不到应用的后端。所以 guard 在应用内路径下不是必需项。
 
 > **本机现状（2026-11-07）**：第二条路的外壳已整体移除——源码、构建产物、安装根、两个快捷方式与根目录 `install.ps1` 全部删除（本轮约 748 MB），`%APPDATA%\Superagent\` 的日志作为旧证据保留（`docs/021` §2.1）。第二条路**无法再从本仓库恢复**；历史留在 git 与 [`docs/016`](016-multi-instance-app.md)。
 
@@ -1127,9 +1129,11 @@ curl.exe -s -H "x-orchestrator-request: 1" http://127.0.0.1:3099/orchestrator/ap
 | CLI 服务日志 | `<checkout>\.artifacts\dsh-superagent-superagent-*.log` | CLI 路径启动的后端 |
 | DSH 启动诊断 | `%USERPROFILE%\.dsh\logs\startup-<ISO时间>-<随机>.log` | 插件未激活/端口占用等启动失败详情 ✅ 实测存在 |
 
-### 8.6 无人值守：自带的外层值守循环（推荐装上）
+### 8.6 无人值守：自带的外层值守循环（可选，仅 CLI 无人值守路径）
 
 上游 `docs/006` 只建议"在你自己的 profile 里每小时巡检一次"，并把"没有 Windows 服务、注销/重启后不会自动恢复"列为已知缺口。本仓库把那一层做成了原生脚本，**不再依赖任何外部定时任务**。
+
+这一层是**可选项**，服务的是 §1.3 的第三条路（CLI 无人值守）。官方应用内插件路径不需要它：宿主由应用自己启停，且两条路共用 `stateDir` 时插件锁只允许一个插件实例（应用持锁期间 guard 起的后端激活不了插件）。
 
 | 文件 | 干什么 | 生命周期 |
 | --- | --- | --- |
@@ -1169,7 +1173,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dsh-superagent-watch
 2. 在 `%APPDATA%\Superagent\watchdog\` 里建一个名为 `disabled` 的文件 → 循环在下一个 tick 自己退出；
 3. `scripts\dsh-superagent.cmd stop` 写手动停止标记，每个 tick 都带 `--respect-stop`，**人为停的不会被复活**。
 
-> ⚠️ 与 §8.2 的口径一致：这套值守管的是 **CLI 路径**（端口 3082、`.artifacts` 日志）。只用桌面应用的人，它能让后端在登录后起来，但不会替你打开应用窗口。
+> ⚠️ 与 §8.2 的口径一致：这套值守管的是 **CLI 路径**（端口 3082、`.artifacts` 日志），也只对这条路径有意义。应用内插件路径不需要它：宿主由应用自己启停；两条路共用 `stateDir` 时插件锁只允许一个实例（应用持锁期间 guard 起的后端无法激活插件），且 guard 的 `status` 只看 CLI 的 `service.pid` 与 3082，监督不到应用的后端。
 > ⚠️ 安装器**必须由操作员本人双击**：在受限/自动化上下文里，计划任务注册与"启动"文件夹写入都会被系统拒绝，脚本无法代劳。
 
 ### 8.7 不要乱杀进程
@@ -1399,7 +1403,7 @@ title: 首单只读验证（勿改文件）
 | winget id 与 `--scope user` | 当前无网络/不能提权，未验证；以官方安装器的"当前用户"选项为准 |
 | 面板设置页交互 | 面板**渲染**已验证（本轮由 `document.title: DeepSeek Harness` 与 API 应答证明；旧记录的截图在 `<checkout>\windows-app\verification\`，该目录被 gitignore，本机没有）；Sources/Policy/Execution/Prompts 的逐项点击与保存流程未在应用窗口里逐项走过（字段与语义依据源码/上游文档） |
 | 应用构建的可重复性 | 本机 2026-11-06 自建成功（`node build-portable.js` → 368 MB 外壳 → 装好能跑），并撞到 `npm install` 不下载 Electron 二进制那个坑（见 3.6）。**在一台干净机器上从零构建仍未验证**，尤其是没有本地 Electron 缓存、也没有 npmmirror 可达时的路径 |
-| **登录自启的真实一次** | `install-guard-startup.cmd` 与 guard 循环的**逻辑**已实测（tick 四态、去重、pid 单实例、`disabled` 与 `--respect-stop` 都验过），但"注销→重新登录后自动拉起"这一步**还没跑过**：安装器必须由操作员本人双击——自动化上下文里计划任务注册和"启动"文件夹写入都被系统拒绝。装完后判据：`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\DSH-Superagent-Guard.vbs` 存在，且重新登录后 `watchdog.log` 出现一行 `GUARD loop started pid=… interval=15m` |
+| **登录自启的真实一次（可选，仅 CLI 无人值守路径；不阻塞交付）** | `install-guard-startup.cmd` 与 guard 循环的**逻辑**已实测（tick 四态、去重、pid 单实例、`disabled` 与 `--respect-stop` 都验过），但"注销→重新登录后自动拉起"这一步**未实测**，原因两条：①安装器必须由操作员本人双击并注销重登——自动化上下文里计划任务注册和"启动"文件夹写入都被系统拒绝；②应用内路径下 guard 与插件共用 `stateDir`/插件锁，应用持锁期间它起的后端无法激活插件，且它的 `status` 只看 CLI 的 `service.pid` 与 3082，监督不到应用后端。因此它只在 CLI 无人值守路径需要，未实测不影响官方应用路径的交付判定。若日后要在 CLI 路径验收，判据是：`%APPDATA%\Microsoft\Windows\Start Menu\Programs\Startup\DSH-Superagent-Guard.vbs` 存在，且重新登录后 `watchdog.log` 出现一行 `GUARD loop started pid=… interval=15m` |
 | **纪律注入的耐久性（已收口，revision 8）** | 仓库默认值与本机面板覆盖层现已一致。2026-11-07 复跑 `GET /orchestrator/api/prompts`（带 `x-orchestrator-request: 1`；真实 stateDir 被 `superagent.lock` 占用，起后端报 `Lock file is already being held`，故以同字节副本起只读后端复核）：`current` = **`revision 8`**、`source: panel`、`savedAt 2026-11-07T06:01:34.208Z`、`previousRevision 7`；`communication` / `scope` / `delivery` 三节**都含 `VERIFICATION-DISCIPLINE-V1`、都不含旧标记 `DORO-DISCIPLINE-V1`**（长度 10 101 / 2 743 / 5 309，`defaults` 为 10 093 / 2 738 / 5 305——差值只来自换行风格：覆盖层用空行分段，默认值用空格连接，标记本身一致）。`skills` 仅 `orchestration-discipline`，`overrides` 为空。早先的 `revision 5` 覆盖层已在面板重存（`5a5c04b`）。<br>早前记录的已知差异已消失：`current` 的 scope 段**不再带**「先找 `docs/agent-contract.md`」这条虚构锚（实测 `false`），与仓库默认值一致。复跑判据：同一接口比对 `current.config.<节>` 与 `defaults.<节>`，两处都含 `VERIFICATION-DISCIPLINE-V1` 且都不含 `DORO-DISCIPLINE-V1` 即为生效 |
 
 ### 12.3 已知风险 / 运维注意
@@ -1475,7 +1479,7 @@ Set-Location $checkout
 & "$checkout\scripts\dsh-superagent.cmd" status
 & "$checkout\scripts\dsh-superagent.cmd" stop
 
-# --- 外层值守 ---
+# --- 外层值守（可选，仅 CLI 无人值守路径；应用内路径由应用启停宿主）---
 # 手动跑一个 tick（排障首选；脚本恒退出 0，判读看 %APPDATA%\Superagent\watchdog\）
 & "$checkout\scripts\dsh-superagent-watchdog.ps1"
 # 登录自启：请**本人双击**这个文件（自动化上下文写不动 Startup 文件夹）
