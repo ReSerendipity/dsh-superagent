@@ -18,3 +18,6 @@ dist/
 # Governance (ReSerendipity/.github §7.1 / §13.1): local-only container and agent context.
 /local/
 AGENTS.md
+
+# Python bytecode from the CLI service launcher (artifacts, not sources; §9).
+__pycache__/
