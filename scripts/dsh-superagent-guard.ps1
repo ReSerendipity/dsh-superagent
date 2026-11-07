@@ -1,6 +1,6 @@
 # dsh-superagent Windows guard loop — starts the service if it is down at boot, then keeps
 # running one watchdog tick every 15 minutes. This is the logon-time mechanism that replaces
-# Task Scheduler (which this environment refuses) and the process-level supervision the fork
+# Task Scheduler (which this environment refuses) and the process-level supervision the upstream
 # documents as missing. Death paths (all deliberate, per the discipline "no periodic task
 # without a death path may exist"):
 #   1) sign-out ends the process (it is a session startup item);

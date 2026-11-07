@@ -166,6 +166,7 @@ tests/           单元与面板测试（文档与代码一致性也在其中）
 | [`WINDOWS-DELTA.md`](docs/WINDOWS-DELTA.md) | 与上游的逐项差异、上游跟随方法 |
 | [`CHANGELOG.md`](CHANGELOG.md) | 本适配版的版本历史 |
 | [`NOTICE`](NOTICE) | 归属与新增部分声明 |
+| [`ARCHITECTURE.md`](ARCHITECTURE.md) | 本仓内部结构：组件与依赖方向、数据流、外部依赖、边界与非目标、变更影响面 |
 | [`docs/000`](docs/000-philosophy.md) | 设计哲学：尽可能少占用人的注意力 |
 | [`docs/001`](docs/001-domain.md) | 领域模型：Trigger / Thread / Ticket / Assignment |
 | [`docs/002`](docs/002-authorization.md) | 授权：谁能唤起 Agent、准入与两级过滤 |
