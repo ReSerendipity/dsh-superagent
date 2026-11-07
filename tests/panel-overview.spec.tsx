@@ -4,6 +4,7 @@ import { expect, it } from 'vitest'
 import { en, zh } from '../src/client/locales.ts'
 import { usePanel, mount, remount, all, find, tab, click, text, field, type } from './fixtures/panel.tsx'
 import { verdictOf } from '../src/client/overview.tsx'
+import { ONBOARD_KEY } from '../src/client/onboard.ts'
 import { server, droppedReply, threadSummary } from './fixtures/panel-server.ts'
 
 usePanel()
@@ -175,4 +176,44 @@ it('dispatches a ticket from the panel by writing an inbox file, and says where 
   await click(zh.dispatchSend)
   expect(server.requests.some(request => request.method === 'POST' && request.path === 'tickets')).toBe(true)
   expect(text()).toContain('已写入 面板工单.md')
+})
+
+it('shows the first-run card only until it is dismissed for good, and never as a dialog', async () => {
+  localStorage.removeItem(ONBOARD_KEY)
+  await mount()
+  expect(all('.dt-onboard')).toHaveLength(1)
+  // A card, not a modal: the page below stays reachable and the real controls are still there.
+  expect(all('[role="dialog"]')).toHaveLength(0)
+  expect(field<HTMLInputElement>(zh.dispatchTitlePlaceholder)).toBeTruthy()
+  expect(all('.dt-onboard-step').map(step => step.querySelector('b')?.textContent)).toEqual(['接上一个来源', '派一张工单', '看回信'])
+  // Nothing in the fake deployment reports a receiving Source, so step one must not claim one.
+  expect(text()).toContain(zh.onboardStep1Off)
+  await click(zh.onboardStep2Action)
+  expect(document.activeElement).toBe(field<HTMLInputElement>(zh.dispatchTitlePlaceholder))
+  await click(zh.onboardLater)
+  expect(all('.dt-onboard')).toHaveLength(0)
+  // Later is not a dismissal: nothing is remembered, and the card returns next time the panel opens.
+  expect(localStorage.getItem(ONBOARD_KEY)).toBeNull()
+  await remount()
+  expect(all('.dt-onboard')).toHaveLength(1)
+  await click(zh.onboardDismiss)
+  expect(localStorage.getItem(ONBOARD_KEY)).toBe('seen')
+  await remount()
+  expect(all('.dt-onboard')).toHaveLength(0)
+  // The mark is per installation, not per language: switching tongues does not bring the card back.
+  await remount(en)
+  expect(all('.dt-onboard')).toHaveLength(0)
+})
+
+it('says a Source is connected only when its own health reports ready', async () => {
+  localStorage.removeItem(ONBOARD_KEY)
+  server.health = { github: { state: 'error', detail: '3 consecutive failed polls' } }
+  await mount()
+  expect(text()).toContain(zh.onboardStep1Off)
+  server.health = { github: { state: 'ready', detail: '0 notifications' } }
+  await remount()
+  expect(text()).toContain(zh.onboardStep1On)
+  expect(text()).not.toContain(zh.onboardStep1Off)
+  await click(find(zh.onboardStep1Action))
+  expect(document.querySelector('.dt-settings-link[aria-current="page"]')?.textContent).toBe(zh['settingsGroup.source'])
 })

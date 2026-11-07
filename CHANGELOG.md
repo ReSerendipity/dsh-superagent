@@ -38,6 +38,16 @@ agent account, never approving for a reviewer, never weakening a check, signed-o
 mode, and never writing the delivery reply file by hand. `tests/prompt-presets.spec.ts` names each of those in every
 preset, requires a preset to be shorter than the built-in text, and fails if a style file exists that no preset reads.
 
+### Added — a three-step card on the first open
+
+Overview now opens with 接上一个来源 / 派一张工单 / 看回信 for a browser that has not dismissed it. It is a card, not a
+dialog: the guide would otherwise block the very actions it teaches, and step two is a button that puts the cursor in
+the dispatch box below. Whether a Source is connected is read from that Source's own health, not from a non-empty
+repository setting, so someone whose polls keep failing is told the truth rather than being counted as set up.
+"不再显示" remembers one browser key; "稍后再看" remembers nothing and the card returns next open - the two buttons are
+asserted to differ. The mark is per installation, not per language, and when storage cannot be read the card stays
+away rather than nagging (that last branch is written but not tested; docs/022 §14 FR-5 says so).
+
 ### Fixed — the build now carries its own dependencies
 
 Installing the plugin from a local directory in DeepSeek Harness records a `link:` dependency, and pnpm installs no

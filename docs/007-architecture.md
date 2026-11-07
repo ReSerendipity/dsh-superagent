@@ -392,6 +392,7 @@ Some generic modules still refer directly to GitHub or Feishu:
 | `src/client/settings.tsx` | The Settings tab: the group navigation and the group on screen |
 | `src/client/settings-kit.tsx` | The building blocks of settings blocks: the settings the stage groups share, `useBlockDraft`, the fields, among them a Source kind's, and the history of saves |
 | `src/client/policy-editor.tsx` | One Source's Policy as a person reads it: who may hand work over, which messages open work by themselves and which are only recorded, beside the cell-by-cell admission table the same answers are written into |
+| `src/client/onboard.ts` | The first-run guide's memory: one browser key, read as "no guide" when storage is unavailable, and never written into the deployment's state |
 | `src/client/prompts.tsx` | The Prompts settings: the page owns the view it read and its editor the draft, and the Edit, Full prompt and History tabs render from them; a built-in part's editor shows a changed default and keeps or drops the override |
 | `src/client/prompt-config.ts` | The prompt configuration by section, by the team sections, skill names, built-in parts (`part/<key>`, with `withOverride`) and part headings the prompt views give, and the line diff of the full prompt, as pure functions |
 | `src/client/deployment.tsx` | The Deployment settings, also shown in DeepSeek Harness's Plugin Manager |
