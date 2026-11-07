@@ -437,6 +437,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File scripts\dsh-superagent-watch
 
 ### 6.2 `mode: local` 的写交付与证据落点（2026-11-06 实跑）
 
+> **2026-11-07 补**：本节当时的试验仓由操作员脚本 `prepare` 提供。干净安装下 `prepare` 为空的缺口已由内置本地工作区关闭（`src/executor/local-workspace.ts`），证据与边界见 §3 第 13 条；本节记录保留原样，用于说明「有 prepare 时」的写交付形态。
+
 | 环节 | 事实 |
 |---|---|
 | 试验仓 | `~/src/local-playground`，`git init` 后**从未添加远端**（`git remote -v` 输出 0 行）——"不推送"由构造保证，而非靠纪律。**该仓与配套 `~/bin/prepare-local.cmd` 已于 2026-11-06 作为测试脚手架删除**；复跑 P7 只需两行：`mkdir ~/src/local-playground && cd $_ && git init -b main && git add README.md && git -c user.name=x -c user.email=x@y commit -m seed`（不要加 remote），再把 prepare 指回它 |

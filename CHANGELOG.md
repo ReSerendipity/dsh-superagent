@@ -68,6 +68,18 @@ that change: the stored revision wins over the files. This machine was still on 
 now carry the same `VERIFICATION-DISCIPLINE-V1` marker. The check is the marker names in the store, not the
 existence of the files — see `docs/021-feature-evidence.md` §3.2.
 
+### Fixed — a `mode: local` ticket gets a working git workspace without a prepare command
+
+On a clean install, `executor.prepare` is blank, so a local ticket's directory was created empty (no `.git`); the
+worker could not create a branch or commit, and the P7 delivery criteria did not hold. `src/executor/local-workspace.ts`
+now builds a self-contained workspace when **and only when** `mode: local` and `prepare` is blank: `git init -b main`,
+one empty `ticket base` commit under the repository-local placeholder identity `dsh-superagent
+<superagent@localhost>`, then `git checkout -b agent/<ticket name>`. The command set contains no `remote`, `push` or
+`clone`, so "never pushes" is structural rather than disciplinary. `mode: github` and an operator-supplied `prepare`
+are byte-for-byte unchanged. `Config.mode` still defaults to `github`: whether to flip it is an owner decision with a
+rollback plan in `docs/026-local-delivery.md`; the implementation, its unit tests and the real-git probe are recorded
+under `docs/021` §3 第 13 条 (`ad3826c`).
+
 ## [0.4.0] — 2026-11-06
 
 ### Added — the Policy as three questions a person already asks
