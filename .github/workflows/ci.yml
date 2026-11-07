@@ -18,8 +18,11 @@ concurrency:
 jobs:
   verify:
     name: Typecheck and tests
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # The product targets Windows: `tests/windows-port.spec.ts` asserts `.cmd` wrappers and the
+    # named-pipe probes, so a Linux runner would fail on tests that are correct for the shipped
+    # platform. Run the suite where the plugin actually runs.
+    runs-on: windows-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
