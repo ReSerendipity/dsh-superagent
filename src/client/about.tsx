@@ -7,7 +7,7 @@ import { Hint, Section } from './widgets.tsx'
 const REPOSITORY = {
   upstream: 'https://github.com/deepseek-ai/dsh-superagent-prototype',
   build: 'https://github.com/ReSerendipity/dsh-superagent',
-  delta: 'https://github.com/ReSerendipity/dsh-superagent/blob/main/WINDOWS-DELTA.md',
+  delta: 'https://github.com/ReSerendipity/dsh-superagent/blob/main/docs/WINDOWS-DELTA.md',
   issues: 'https://github.com/ReSerendipity/dsh-superagent/issues',
 }
 

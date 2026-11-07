@@ -2,7 +2,7 @@
 
 All notable changes to **DSH-Superagent** — the Windows deep-adaptation of the official
 [`dsh-superagent-prototype`](https://github.com/deepseek-ai/dsh-superagent-prototype) — are recorded here.
-Upstream behaviour is tracked in [`WINDOWS-DELTA.md`](WINDOWS-DELTA.md); this file records the adaptation.
+Upstream behaviour is tracked in [`WINDOWS-DELTA.md`](docs/WINDOWS-DELTA.md); this file records the adaptation.
 
 The npm package id stays `dsh-superagent` (plugin id, profile dependency and internal paths); only the displayed
 product name changed to DSH-Superagent.

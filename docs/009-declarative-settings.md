@@ -4,7 +4,7 @@
 
 这一章描述我们的增量：**把配置变成一个可以进版本库的 JSON 文件**，启动时应用。
 
-> 这是本适配版 的扩展，不在官方原型里。实现只有约 60 行，坐标 `src/app/config-file.ts`，并在 `WINDOWS-DELTA.md` 里记为增量项。
+> 这是本适配版 的扩展，不在官方原型里。实现只有约 60 行，坐标 `src/app/config-file.ts`，并在 `docs/WINDOWS-DELTA.md` 里记为增量项。
 
 ## 1. 怎么启用
 

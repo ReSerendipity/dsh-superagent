@@ -85,7 +85,7 @@ try {
   Write-Step 'Done. Next steps:'
   Write-Host '  1. Start DSH-Superagent from the Desktop shortcut (or the Start Menu).'
   Write-Host '  2. In the panel, open 介绍 (the first tab) for the four first steps.'
-  Write-Host '  3. Attribution and differences: README, NOTICE and WINDOWS-DELTA.md in the project repository.'
+  Write-Host '  3. Attribution and differences: README, NOTICE and docs/WINDOWS-DELTA.md in the project repository.'
   Write-Host "  Logs: $(Join-Path $env:APPDATA 'Superagent\app.log')"
 } finally {
   Remove-Item -LiteralPath $tmp -Recurse -Force -ErrorAction SilentlyContinue

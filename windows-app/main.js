@@ -1248,7 +1248,7 @@ function buildMenu() {
                 '上游：deepseek-ai/dsh-superagent-prototype',
                 '      MIT · Copyright (c) 2026 DeepSeek Harness Team',
                 '本构建：github.com/ReSerendipity/dsh-superagent',
-                '差异清单：WINDOWS-DELTA.md（上游实现同样机制时会切回上游）',
+                '差异清单：docs/WINDOWS-DELTA.md（上游实现同样机制时会切回上游）',
                 '',
                 `Electron ${process.versions.electron} / Chromium ${process.versions.chrome}`,
                 `用户数据目录: ${USER_DATA}`,

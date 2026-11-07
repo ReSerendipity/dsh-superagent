@@ -73,4 +73,4 @@
 
 1. 目前只有"投 digest"，没有把 Ticket 的 Session 内容自动摘要进 digest（模型需自己读）；后续可把最近几轮的关键事件 Inline 进 digest（与 §3.3 一致）。
 2. 间隔是静态配置；没有按负载自适应（文章也未要求）。
-3. 尚未在 Windows 上做"进程级"守护（Watchdog 与被守护进程同一进程）；跨进程守护由外部计划任务承担，见 `WINDOWS-SETUP.md` 的每小时巡检。
+3. 尚未在 Windows 上做"进程级"守护（Watchdog 与被守护进程同一进程）；跨进程守护由外部计划任务承担，见 `docs/WINDOWS-SETUP.md` 的每小时巡检。

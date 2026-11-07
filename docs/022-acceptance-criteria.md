@@ -93,7 +93,7 @@
 |---|---|---|---|
 | P5-1 | 编排技能能驱动本插件 | 读 `external-agent-orchestration` 的 `references/apps.md` | 存在 DSH-Superagent 条目，且写清派单通道、磁盘判据、健康面、额度与故障的区分 |
 | P5-2 | 真源与副本一致 | 对 `Agent-Knowledge` 真源与各应用副本取 md5 | 全部一致（同步方向只允许仓库 → 副本） |
-| P5-3 | 运维手册覆盖新特性 | grep 收件目录 / 值守 / guard | `WINDOWS-SETUP.md` 三处均有实义段落，不是只有标题 |
+| P5-3 | 运维手册覆盖新特性 | grep 收件目录 / 值守 / guard | `docs/WINDOWS-SETUP.md` 三处均有实义段落，不是只有标题 |
 | P5-4 | 证据账本同步 | 读 `docs/021` | 本阶段每份实测都有对应行，且行内引用的文件/命令可被复跑 |
 
 ---

@@ -198,7 +198,7 @@ export function OverviewPage() {
         <li className="dt-row"><div className="dt-row-main"><div className="dt-att-what">{t('aboutBuild')}</div>
           <p className="dt-row-meta"><a href="https://github.com/ReSerendipity/dsh-superagent" target="_blank" rel="noreferrer noopener">github.com/ReSerendipity/dsh-superagent</a></p></div></li>
         <li className="dt-row"><div className="dt-row-main"><div className="dt-att-what">{t('aboutDelta')}</div>
-          <p className="dt-row-meta"><a href="https://github.com/ReSerendipity/dsh-superagent/blob/main/WINDOWS-DELTA.md" target="_blank" rel="noreferrer noopener">WINDOWS-DELTA.md</a></p></div></li>
+          <p className="dt-row-meta"><a href="https://github.com/ReSerendipity/dsh-superagent/blob/main/docs/WINDOWS-DELTA.md" target="_blank" rel="noreferrer noopener">WINDOWS-DELTA.md</a></p></div></li>
         <li className="dt-row"><div className="dt-row-main"><div className="dt-att-what">{t('aboutIssues')}</div>
           <p className="dt-row-meta"><a href="https://github.com/ReSerendipity/dsh-superagent/issues" target="_blank" rel="noreferrer noopener">github.com/ReSerendipity/dsh-superagent/issues</a></p></div></li>
       </ul>

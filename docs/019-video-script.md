@@ -76,7 +76,7 @@
 
 ### 4:00–4:30 与上游的关系（必须保留）
 
-（画面：GitHub 的 README 顶部与 NOTICE、WINDOWS-DELTA.md；镜头停在「上游」链接与 MIT 版权行）
+（画面：GitHub 的 README 顶部与 NOTICE、docs/WINDOWS-DELTA.md；镜头停在「上游」链接与 MIT 版权行）
 
 > 最后说清楚关系：上游是 DeepSeek 官方的 dsh-superagent-prototype，MIT，版权归 DeepSeek Harness Team。
 > 我们做的这一层——桌面应用、多实例、Watchdog、分片、文档与测试——同样以 MIT 发布，

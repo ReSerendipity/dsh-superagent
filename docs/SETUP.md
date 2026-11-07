@@ -4,7 +4,7 @@ Instructions for an agent that sets up dsh-superagent with its operator. If you 
 
 ## How to run the setup
 
-The setup follows [docs/000-philosophy.md](docs/000-philosophy.md): it takes as little of the operator's attention as possible.
+The setup follows [docs/000-philosophy.md](000-philosophy.md): it takes as little of the operator's attention as possible.
 
 - **Before the first question,** read only this file and `docs/000-philosophy.md`, and run the probe below once. Read nothing else until every answer is collected.
 - **Ask one question per message,** about one thing. Wait for the answer before the next one. Skip a question the probe already answers.
@@ -30,7 +30,7 @@ grep -l -E 'id: dsh-superagent\b' "${DSH_HOME:-$HOME/.dsh}"/profiles/*/cordis.pa
 
 ## 2. Questions
 
-Ask in this order, one per message, following the flow of work in [docs/001-domain.md](docs/001-domain.md): first where Triggers come from, then who may ask for work there, then what the Executor does with a Ticket. Recommendations are in brackets.
+Ask in this order, one per message, following the flow of work in [docs/001-domain.md](001-domain.md): first where Triggers come from, then who may ask for work there, then what the Executor does with a Ticket. Recommendations are in brackets.
 
 **Sources: where requests come from.**
 

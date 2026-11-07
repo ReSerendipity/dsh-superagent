@@ -25,7 +25,7 @@ What this repository adds on top of upstream (all MIT, all opt-in or documented)
   * documentation for both the Windows port and the conformance review (docs/011–docs/018)
 
 Upstream files keep their copyright and MIT license. Where this adaptation changes upstream behaviour it
-is listed in WINDOWS-DELTA.md; when upstream implements the same mechanism, this adaptation deletes its
+is listed in docs/WINDOWS-DELTA.md; when upstream implements the same mechanism, this adaptation deletes its
 own version and returns to the upstream implementation.
 
 Provenance of the Windows work

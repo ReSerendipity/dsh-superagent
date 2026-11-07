@@ -7,9 +7,9 @@
 > DeepSeek Harness 应用（或独立 profile）、Windows 平台层、管理面板与交付纪律，并补齐官方文章里描述、上游尚未实现的部分
 > （Watchdog 控制回路、Router 分片）。早期的便携 Electron 外壳是**历史路线**，见文末「历史路线」一节。
 > 上游代码与设计版权归 DeepSeek Harness Team；本仓库新增部分同样以 MIT 发布。与上游的差异逐条记录在
-> [WINDOWS-DELTA.md](WINDOWS-DELTA.md)，上游更新可合并。
+> [WINDOWS-DELTA.md](docs/WINDOWS-DELTA.md)，上游更新可合并。
 >
-> **本仓库独立维护。** 2026-11-06 重建过历史，当前是一条独立历史（0.3.0 为起点），不再沿用任何前身的提交史；与上游的差异以 [WINDOWS-DELTA.md](WINDOWS-DELTA.md) 的逐条清单为准，上游更新按该文件 §5 的方式移植。
+> **本仓库独立维护。** 2026-11-06 重建过历史，当前是一条独立历史（0.3.0 为起点），不再沿用任何前身的提交史；与上游的差异以 [WINDOWS-DELTA.md](docs/WINDOWS-DELTA.md) 的逐条清单为准，上游更新按该文件 §5 的方式移植。
 > `windows-app/` 与 docs/011–docs/018 的部分内容最初由 [Check-mj 的 Windows 移植](https://github.com/Check-mj/dsh-superagent-windows) 编写（同为 MIT），三处来源的分工在 [NOTICE](NOTICE) 里写明。
 >
 > **This repository is the Windows adaptation of the official project above, not an official DeepSeek product.**
@@ -29,7 +29,7 @@ DSH-Superagent 把 DeepSeek 团队最新的 SuperAgent 形态搬进 DSH 工具�
 | **判断** | 程序层准入（谁能触发、什么算请求）+ 语义层评估（含糊的消息交给模型判断，必要时来问你） |
 | **执行** | 每个工单一个**上下文隔离**的 DSH 会话，在独立目录里干活；完成后回贴评论或开 Pull Request |
 | **运营** | 面板看触发/评估/执行/健康；一行运行判读对应 CLI 退出码；Watchdog 定时判断进展；Router 分片按 Thread 分配 |
-| **落地** | 作为插件装进官方 DeepSeek Harness 应用（或独立 profile），不需要第二个程序、不需要 WSL/tmux/Python；产物自包含依赖，git / tarball / 本地目录三条安装路都能跑 |
+| **落地** | 作为插件装进官方 DeepSeek Harness 应用（或独立 profile），不需要第二个程序；插件运行期不依赖 WSL/tmux/Python。命令行的服务管理器 `scripts/dsh-superagent` 是上游那个 Python 文件的 Windows 分支，需要 Python ≥3.8（`tmux` 不需要，已换成分离进程 + pidfile + 命名管道，见 [`WINDOWS-SETUP.md`](docs/WINDOWS-SETUP.md) §2.5–§2.6）；产物自包含依赖，git / tarball / 本地目录三条安装路都能跑 |
 
 它遵循的设计来自官方文章：Router 只分派不干活、Worker 隔离执行、程序与模型两级过滤、订阅直通、链式召回、
 外部控制回路。**上游没实现的部分由本适配版补上**（Watchdog 深化、Router 分片），**上游已实现的部分绝不重复造**
@@ -81,11 +81,11 @@ Windows 上，让它能像普通软件一样安装、启动、常驻，并把设
 | **可观测** | 一行运行判读对应 CLI 退出码；失败原因、健康项、工单会话与报告、轮询状态都在面板里 |
 | **可配置** | 面板设置 + 声明式配置文件（[`docs/009`](docs/009-declarative-settings.md)）；提示词有风格预设与版本历史；新增行为全部 opt-in |
 | **交付可信** | 回信文件由投递凭据投影重建，`scripts/a9-check.js` 可对账；提交带署名与共同作者 trailer |
-| **可跟随上游** | 每项差异记在 [`WINDOWS-DELTA.md`](WINDOWS-DELTA.md)；上游实现同名机制时删掉我们的版本切回上游 |
+| **可跟随上游** | 每项差异记在 [`WINDOWS-DELTA.md`](docs/WINDOWS-DELTA.md)；上游实现同名机制时删掉我们的版本切回上游 |
 
 ## 与上游的差异（摘要）
 
-完整清单与合并方法见 [`WINDOWS-DELTA.md`](WINDOWS-DELTA.md)。
+完整清单与合并方法见 [`WINDOWS-DELTA.md`](docs/WINDOWS-DELTA.md)。
 
 - **Windows 平台层**：batch 垫片、`cmd.exe /d /s /c`、服务钩子、watchdog 四态 + guard 循环；不依赖 WSL/tmux/Python
 - **寄住与安装**：插件进官方应用 / 独立 profile；产物自包含依赖；tarball + sha256 一条命令
@@ -102,7 +102,7 @@ Windows 上，让它能像普通软件一样安装、启动、常驻，并把设
 3. **确认判断策略**：明确请求直接接单；含糊的消息走语义评估，必要时来问你
 4. **看执行与结果**：执行页看待处理工单，原 Thread 看回贴结果；需要介入时停止/继续
 
-更细的说明在面板「介绍」页与 [`SETUP.md`](SETUP.md)（给 Agent 读的安装向导）。
+更细的说明在面板「介绍」页与 [`SETUP.md`](docs/SETUP.md)（给 Agent 读的安装向导）。
 
 ## 多实例 / 多上下文边界
 
@@ -161,9 +161,9 @@ tests/           单元与面板测试（文档与代码一致性也在其中）
 
 | 文档 | 内容 |
 |---|---|
-| [`SETUP.md`](SETUP.md) | 给 Agent 读的安装向导（一次一个问题，最后统一执行） |
-| [`WINDOWS-SETUP.md`](WINDOWS-SETUP.md) | Windows 上的完整部署与排错 |
-| [`WINDOWS-DELTA.md`](WINDOWS-DELTA.md) | 与上游的逐项差异、上游跟随方法 |
+| [`SETUP.md`](docs/SETUP.md) | 给 Agent 读的安装向导（一次一个问题，最后统一执行） |
+| [`WINDOWS-SETUP.md`](docs/WINDOWS-SETUP.md) | Windows 上的完整部署与排错 |
+| [`WINDOWS-DELTA.md`](docs/WINDOWS-DELTA.md) | 与上游的逐项差异、上游跟随方法 |
 | [`CHANGELOG.md`](CHANGELOG.md) | 本适配版的版本历史 |
 | [`NOTICE`](NOTICE) | 归属与新增部分声明 |
 | [`docs/000`](docs/000-philosophy.md) | 设计哲学：尽可能少占用人的注意力 |
@@ -198,9 +198,9 @@ tests/           单元与面板测试（文档与代码一致性也在其中）
 **它会自己改我的仓库吗？** 只在你或名单里的人请求、或团队写下的规则允许时行动；它写出的内容都在它自己的账号名下，
 并出现在原 Thread 里。自动合并默认关闭。
 
-**必须有自己的 GitHub 账号吗？** 分两条路线，见 [`WINDOWS-SETUP.md`](WINDOWS-SETUP.md) §6.0。走 **Mode B**（GitHub 派单、团队语义）需要专用智能体账号——它做的事都记在那个账号名下，不要用你自己的主账号。走 **Mode A**（本地收件目录派单）不需要第二个账号：丢文件即请求，结果写回信文件。上游"派单账号 ≠ 执行账号"的铁律没有被修改，只是被旁路到了另一条 Source 上。
+**必须有自己的 GitHub 账号吗？** 分两条路线，见 [`WINDOWS-SETUP.md`](docs/WINDOWS-SETUP.md) §6.0。走 **Mode B**（GitHub 派单、团队语义）需要专用智能体账号——它做的事都记在那个账号名下，不要用你自己的主账号。走 **Mode A**（本地收件目录派单）不需要第二个账号：丢文件即请求，结果写回信文件。上游"派单账号 ≠ 执行账号"的铁律没有被修改，只是被旁路到了另一条 Source 上。
 
-**需要常开一台机器吗？** 是。它是常驻进程；进程停了就不工作。外部可以挂一个定时检查（见 [`WINDOWS-SETUP.md`](WINDOWS-SETUP.md)）
+**需要常开一台机器吗？** 是。它是常驻进程；进程停了就不工作。外部可以挂一个定时检查（见 [`WINDOWS-SETUP.md`](docs/WINDOWS-SETUP.md)）
 作为最外层兜底。
 
 **数据存在哪里？** 每个实例一个状态目录（默认 `~/.dsh/state/superagent`）：数据库、锁、工单目录、凭据目录。

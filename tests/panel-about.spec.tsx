@@ -24,7 +24,7 @@ it('links the upstream repository and the Windows build repository', async () =>
   const hrefs = all('a').map(anchor => anchor.getAttribute('href'))
   expect(hrefs).toContain('https://github.com/deepseek-ai/dsh-superagent-prototype')
   expect(hrefs).toContain('https://github.com/ReSerendipity/dsh-superagent')
-  expect(hrefs).toContain('https://github.com/ReSerendipity/dsh-superagent/blob/main/WINDOWS-DELTA.md')
+  expect(hrefs).toContain('https://github.com/ReSerendipity/dsh-superagent/blob/main/docs/WINDOWS-DELTA.md')
 })
 
 it('leaves the guide for the overview when the reader clicks it', async () => {
