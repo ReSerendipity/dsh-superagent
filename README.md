@@ -25,12 +25,12 @@
 
 > **上游的定位没有变**：官方原型是研究代码、不是官方产品。本适配版继承这一说明，并把它做成可日常使用的一层。
 
-![管理面板「概览」页：运行判读为「正常（对应 CLI 退出码 0）」，含派一张工单表单、待处理工单与执行器统计](docs/assets/readme-overview-20261107-head.png)
+![管理面板「概览」页：运行判读为「正常（对应 CLI 退出码 0）」，含派一张工单表单、待处理工单与执行器统计](docs/assets/readme-overview-local-20261107.png)
 
 > **图**：管理面板「概览」页，本机真实运行截图（2026-11-07，`f426ec5` 构建，独立实例、`mode: local`、工单历史为空的初始状态）。
 > **Figure**: the management panel's Overview tab, a real local run (2026-11-07, build `f426ec5`, a fresh instance in `mode: local` with an empty ticket history).
 
-![「来源」页：GitHub 已关闭，本地收件目录「运行中」](docs/assets/readme-sources-20261107-head.png)
+![「来源」页：GitHub 已关闭，本地收件目录「运行中」](docs/assets/readme-sources-local-20261107.png)
 
 > **图**：「来源」页——同一实例的 `mode: local` 初始状态：GitHub 源已关闭，本地收件目录「运行中」。
 > **Figure**: the Sources tab — the same `mode: local` instance at first run: the GitHub source is off and the local inbox directory is running.
