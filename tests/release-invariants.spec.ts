@@ -107,7 +107,10 @@ it('ships a build that resolves nothing beyond the host, node builtins and itsel
   const files = readdirSync(join(ROOT, 'lib')).filter(name => name.endsWith('.js'))
   // An empty lib is not a pass: the build has to have run.
   expect(files.length).toBeGreaterThan(0)
-  expect(files.filter(name => unresolved(name, read(join('lib', name))).length)).toEqual([])
+  // Report the offending specifier next to its file: "a file has something" is not actionable on
+  // a runner whose Node build differs from the maintainer's.
+  const offenders = files.flatMap(name => unresolved(name, read(join('lib', name))).map(id => `${name}: ${id}`))
+  expect(offenders).toEqual([])
   // The scanner is the gate, so prove it sees the two packages this replaced rather than passing by blindness.
   expect(unresolved('index.js', 'import { z } from "zod"\nimport lockfile from "proper-lockfile"')).toEqual(['proper-lockfile', 'zod'])
   // What the host really does provide must not be flagged, and the React allowance must not leak to the node bundle.
