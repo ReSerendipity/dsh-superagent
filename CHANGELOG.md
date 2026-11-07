@@ -9,6 +9,18 @@ product name changed to DSH-Superagent.
 
 ## [Unreleased]
 
+### Added — community health files and public-README readiness
+
+The repository is still private, and the public-README obligations (bilingual summary, real screenshots with
+provenance, badges, Topics) only bind when it goes public. They are prepared now rather than at flip time: the root
+README gains an English section, four honest badges, and two screenshots taken this round from a real running
+instance (build `0426b6e`, fresh state, captions describe exactly what is visible); `SECURITY.md`,
+`CODE_OF_CONDUCT.md` and `CONTRIBUTING.md` are derived from the governance templates with this repository's real
+channels (private advisory reporting, DCO sign-off, the actual test and release-gate commands). No behaviour
+changed; `docs/021` §2.15 records the accompanying pin upgrade to `0426b6e`, a real-Electron re-run of the FR-5
+storage-denied criterion, and one packaging gap found on the way (the plugin `files` allowlist does not ship
+`schema/`, so the editor-completion file only exists in a checkout — recorded in `docs/009` §10, not yet fixed).
+
 ### Added — the declarative settings file is applied on save, not on restart
 
 Saving an edit to the file `configPath` names used to mean a service restart: `loadDeclarative` ran once inside

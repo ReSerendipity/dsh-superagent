@@ -1,5 +1,10 @@
 # DSH-Superagent
 
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![Upstream](https://img.shields.io/badge/upstream-dsh--superagent--prototype-0969da)](https://github.com/deepseek-ai/dsh-superagent-prototype)
+[![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11-lightgrey)](#安装当前路线)
+[![Node](https://img.shields.io/badge/node-%5E22.19.0%20%7C%7C%20%3E%3D24-3fb950)](#安装当前路线)
+
 > **这是 DeepSeek 团队最新的 SuperAgent 在 DSH 工具里的 Windows 深度适配版（非官方产品，版权归原作者）。**
 > Upstream: [deepseek-ai/dsh-superagent-prototype](https://github.com/deepseek-ai/dsh-superagent-prototype) · MIT · Copyright (c) 2026 DeepSeek Harness Team
 >
@@ -20,6 +25,16 @@
 
 > **上游的定位没有变**：官方原型是研究代码、不是官方产品。本适配版继承这一说明，并把它做成可日常使用的一层。
 
+![管理面板「概览」页：运行判读为「正常（对应 CLI 退出码 0）」，含派一张工单表单、待处理工单与执行器统计](docs/assets/readme-overview-20261107.png)
+
+> **图**：管理面板「概览」页，本机真实运行截图（2026-11-07，`0426b6e` 构建，独立实例、工单历史为空的初始状态）。
+> **Figure**: the management panel's Overview tab, a real local run (2026-11-07, build `0426b6e`, a fresh instance with an empty ticket history).
+
+![「来源」页：GitHub 与本地收件目录两个来源均为「运行中」](docs/assets/readme-sources-20261107.png)
+
+> **图**：「来源」页——GitHub 仓库与本地收件目录两个事件源都处于「运行中」。
+> **Figure**: the Sources tab — both event sources (GitHub repository and the local inbox directory) report "running".
+
 DSH-Superagent 把 DeepSeek 团队最新的 SuperAgent 形态搬进 DSH 工具，并做了 Windows 深度适配。它不是一个只盯一个仓库的脚本，
 而是把这种形态做成**能日常使用的软件**，覆盖一条完整链路和它周围的人：
 
@@ -34,6 +49,20 @@ DSH-Superagent 把 DeepSeek 团队最新的 SuperAgent 形态搬进 DSH 工具�
 它遵循的设计来自官方文章：Router 只分派不干活、Worker 隔离执行、程序与模型两级过滤、订阅直通、链式召回、
 外部控制回路。**上游没实现的部分由本适配版补上**（Watchdog 深化、Router 分片），**上游已实现的部分绝不重复造**
 （例如异步子任务直接用 DeepSeek Harness 自带的 `subagent`）。
+
+## English
+
+**DSH-Superagent is a Windows-focused adaptation of DeepSeek's official SuperAgent prototype for the DSH tool** ([deepseek-ai/dsh-superagent-prototype](https://github.com/deepseek-ai/dsh-superagent-prototype), MIT, © DeepSeek Harness Team). It is not an official DeepSeek product; the upstream engine (`src/core/**`) is kept byte-identical and all adaptation lives in the platform layer, the management panel, docs and tests.
+
+**What it does.** It turns a GitHub repository (issues, pull requests, comments, CI results) — plus an optional local inbox directory or Feishu group chat — into a continuous stream of event sources. Program-level admission plus model-level assessment decide which messages become tickets; each ticket runs in a **context-isolated** DSH session inside its own working directory and posts its result back (a comment or a pull request). A web panel shows triggers, assessments, executors and health in real time; a one-line runtime verdict maps to CLI exit codes.
+
+**What this adaptation adds on Windows.** The plugin runs inside the official DeepSeek Harness desktop app or a standalone profile, with no WSL/tmux/Python dependency at runtime; a service-manager branch of the upstream Python script manages CLI profiles; a declarative JSON settings file (with a generated [JSON Schema](schema/declarative-settings.schema.json)) makes configuration diffable and reviewable; deepened Watchdog control loop and Router thread sharding close the two gaps the upstream prototype leaves open; and the repository carries a strict verification discipline — every feature is tied to acceptance criteria with local test and live-app evidence ([docs/022-acceptance-criteria.md](docs/022-acceptance-criteria.md)).
+
+**Install.** Inside the DeepSeek Harness app: *Plugins → Add plugin*, then paste this repository's GitHub URL with a full 40-character commit. From the command line: `dsh plugin --profile <name> add "git+https://github.com/ReSerendipity/dsh-superagent.git#<commit>"` — the repo ships built artifacts in `lib/`, so no build step is needed at install time. Requirements: Node `^22.19.0 || >=24`, DeepSeek Harness `>=0.2.1-alpha.2 <0.3.0`; one backend per state directory (lock-protected).
+
+**Honest limits.** Executors run with full OS access by design (the main session is read-only) — this is an operator-trust model, not a sandbox; Windows only, no macOS/Linux support; no public releases or tags yet beyond `v0.3.0`; the project is maintained by one person.
+
+**License and attribution.** Upstream code and design are MIT-licensed by the DeepSeek Harness Team; additions in this repository are MIT as well — see [LICENSE](LICENSE) and [NOTICE](NOTICE). Differences from upstream are enumerated in [docs/WINDOWS-DELTA.md](docs/WINDOWS-DELTA.md) and upstream updates are merged from there.
 
 ## 安装（当前路线）
 
