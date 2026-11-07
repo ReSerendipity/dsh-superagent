@@ -33,7 +33,7 @@ pnpm release:check
 
 - [x] `pnpm typecheck` 通过
 - [x] `pnpm build` 通过（`lib/` 已更新并提交；git 安装依赖构建产物）
-- [x] `pnpm vitest run` 全绿（当前基线 1184 passed / 48 skipped / 0 failed）
+- [x] `pnpm vitest run` 全绿（基线**截至 2026-11-07**：1258 passed / 48 skipped / 0 failed，共 1306；跑测命令与当天 HEAD 见本节提交）
 - [x] 文档契约测试通过：`pnpm vitest run tests/docs.spec.ts`（编号连续、只链更早编号、本地链接可解析）
 - [x] 工作区干净：`git status --short` 为空；`main` 与 `origin/main` 一致
 - [x] **无本机绑定**：`pnpm vitest run tests/portability.spec.ts` 通过（全仓不得出现开发机绝对路径、用户名或旧 checkout 名）

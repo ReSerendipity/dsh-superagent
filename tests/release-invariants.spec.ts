@@ -47,10 +47,14 @@ it('keeps the upstream attribution visible in every place a reader looks', () =>
   expect(built, 'lib/ is stale: rebuild before committing attribution changes').not.toMatch(/Check-mj\/dsh-superagent-windows/)
 })
 
-it('keeps the package metadata pointing at upstream while claiming the build', () => {
+it('points the package metadata at this repository while crediting upstream', () => {
   const pkg = JSON.parse(read('package.json')) as Record<string, unknown>
   expect(pkg.license).toBe('MIT')
-  expect(JSON.stringify(pkg.repository)).toContain(UPSTREAM)
+  // The repository field is what a package page and a clone-from-metadata use, so it names this build;
+  // upstream stays credited through the description and the contributors list instead.
+  expect(JSON.stringify(pkg.repository)).toContain(BUILD)
+  expect(JSON.stringify(pkg.contributors)).toContain('DeepSeek Harness Team')
+  expect(String(pkg.description)).toContain(UPSTREAM)
   expect(String(pkg.homepage)).toContain(BUILD)
   expect(String(pkg.description)).toMatch(/适配版|adaptation/i)
   // The install contract is the package id; renaming it would break installed instances.

@@ -10,11 +10,11 @@
    pnpm install
    pnpm typecheck
    pnpm vitest run        # 全量基线；tests/service-script*.spec.ts 偶发并发抖动时单独重跑该文件复核
-   pnpm release:check -SkipOnline   # 11 项发布闸门（在线两项等转公开 + Release 后才绿）
+   pnpm release:check -SkipOnline   # 离线 11 项发布闸门；在线三项等首次发版后才绿
    ```
 
 4. `lib/` 是入库的构建产物且必须与新鲜构建一致：改了 `src/` 之后先 `pnpm build` 再提交。
-5. 不提交密钥、token、连接串、本机绝对路径与构建产物；`local/` 与根 `AGENTS.md` 不入库。
+5. 不提交密钥、token、连接串与本机绝对路径；构建产物默认不入库，唯一例外是第 4 条要求的 `lib/`。`local/` 与根 `AGENTS.md` 不入库。
 
 ## Pull Request
 

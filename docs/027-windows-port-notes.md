@@ -1,5 +1,7 @@
 # Windows port notes (machine-readable)
 
+> **历史记录**：本文写于便携外壳尚在的移植期（2026-11-06）。外壳已于 2026-11-07 移除；其中的进程、命名管道与 `.cmd` 语义仍适用于当前插件路线。
+
 Status: **launcher done and tested end to end on this machine**. `src/` is owned and edited by the Lead; this file records
 the Windows facts I verified experimentally so the Lead and `docs/WINDOWS-SETUP.md` can rely on them.
 

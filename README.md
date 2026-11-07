@@ -25,15 +25,15 @@
 
 > **上游的定位没有变**：官方原型是研究代码、不是官方产品。本适配版继承这一说明，并把它做成可日常使用的一层。
 
-![管理面板「概览」页：运行判读为「正常（对应 CLI 退出码 0）」，含派一张工单表单、待处理工单与执行器统计](docs/assets/readme-overview-20261107.png)
+![管理面板「概览」页：运行判读为「正常（对应 CLI 退出码 0）」，含派一张工单表单、待处理工单与执行器统计](docs/assets/readme-overview-20261107-head.png)
 
-> **图**：管理面板「概览」页，本机真实运行截图（2026-11-07，`0426b6e` 构建，独立实例、工单历史为空的初始状态）。
-> **Figure**: the management panel's Overview tab, a real local run (2026-11-07, build `0426b6e`, a fresh instance with an empty ticket history).
+> **图**：管理面板「概览」页，本机真实运行截图（2026-11-07，`f426ec5` 构建，独立实例、`mode: local`、工单历史为空的初始状态）。
+> **Figure**: the management panel's Overview tab, a real local run (2026-11-07, build `f426ec5`, a fresh instance in `mode: local` with an empty ticket history).
 
-![「来源」页：GitHub 与本地收件目录两个来源均为「运行中」](docs/assets/readme-sources-20261107.png)
+![「来源」页：GitHub 已关闭，本地收件目录「运行中」](docs/assets/readme-sources-20261107-head.png)
 
-> **图**：「来源」页——GitHub 仓库与本地收件目录两个事件源都处于「运行中」。
-> **Figure**: the Sources tab — both event sources (GitHub repository and the local inbox directory) report "running".
+> **图**：「来源」页——同一实例的 `mode: local` 初始状态：GitHub 源已关闭，本地收件目录「运行中」。
+> **Figure**: the Sources tab — the same `mode: local` instance at first run: the GitHub source is off and the local inbox directory is running.
 
 DSH-Superagent 把 DeepSeek 团队最新的 SuperAgent 形态搬进 DSH 工具，并做了 Windows 深度适配。它不是一个只盯一个仓库的脚本，
 而是把这种形态做成**能日常使用的软件**，覆盖一条完整链路和它周围的人：
@@ -88,7 +88,7 @@ dsh plugin --profile superagent add "link:<checkout>"
 运行要求：Node `^22.19.0 || >=24`、DSH `>=0.2.1-alpha.2 <0.3.0`（0.2.1 与 0.2.2 的运行时都实测过，见 `docs/021` §2.8）。
 一个 `stateDir` 只允许一个后端（锁保护）。
 
-**目前没有已发布的 Release**：仓库仍 private，`release:check` 的两项在线检查要等转公开并发 Release 才会绿。
+**目前没有已发布的 Release**：`release:check` 的离线 11 项随时可跑（`-SkipOnline`）；在线三项（`gh` 可用、Release 带 `.tgz` 与 `.sha256`、digest 与本机构建一致）要等首次发版后才绿。
 
 面板第一个标签是**介绍**；第一次打开概览还会给一张三步卡（接来源 → 派一张单 → 看回信）。
 
@@ -163,7 +163,7 @@ Windows 上，让它能像普通软件一样安装、启动、常驻，并把设
 src/             插件本体（TypeScript）：来源、核心、执行器、面板服务
 locale/          面板与插件页的显示名、描述（中英）
 prompts/         提示词段落
-docs/            编号设计文档（000–019）与 Windows 操作说明
+docs/            编号设计文档（000–027）与 Windows 操作说明
 scripts/         启动/停止/状态脚本
 tests/           单元与面板测试（文档与代码一致性也在其中）
 ```
@@ -205,6 +205,7 @@ tests/           单元与面板测试（文档与代码一致性也在其中）
 | [`docs/024`](docs/024-community-sources.md) | 社区 Source 的接缝现状（含一次失败尝试）与面板/CLI 诊断分工 |
 | [`docs/025`](docs/025-panel-ux-review.md) | 面板可用性审查（7 页实机）与第一轮改造：内部预设命名、面板内派单 |
 | [`docs/026`](docs/026-local-delivery.md) | `mode: local` 交付形态：选入路径（内置本地工作区）与默认值决策备忘、影响面与回滚 |
+| [`docs/027`](docs/027-windows-port-notes.md) | Windows 移植期机器可读笔记：服务管理器的进程/管道事实、`.cmd` 语义、残留风险（历史记录） |
 
 ## 常见问题
 

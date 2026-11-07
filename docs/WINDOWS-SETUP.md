@@ -18,7 +18,7 @@
 > - `<checkout>`：你把本仓库放在哪里（示例：`%USERPROFILE%\src\dsh-superagent`）。
 > - `%LOCALAPPDATA%\Programs\Superagent`：已移除的桌面外壳的默认安装根（历史占位，不再产生）。
 > - `<gh.exe>` / `<git 目录>`：你的 GitHub CLI / Git 的安装位置，用 `where gh`、`where git` 查。
-> - `%USERPROFILE%`：你的用户目录；配置文件里的路径要写成 `C:/Users/<you>/...` 这种字面绝对路径。
+> - `%USERPROFILE%`：你的用户目录；配置文件里的路径要写成 `<you>/...` 这种字面绝对路径。
 >
 > 权威文档：**相对上游的改动清单与升级流程**见 [`docs/WINDOWS-DELTA.md`](WINDOWS-DELTA.md)；本手册是操作层摘要。
 
@@ -85,7 +85,7 @@ dsh-superagent 是 **一个 GitHub 仓库的常驻编码智能体**，作为 Dee
 | DSH 安装 | `%APPDATA%\npm\node_modules\@deepseek-ai\dsh`（版本 `0.2.1-rc.3`） | ✅ |
 | DSH profile | `%USERPROFILE%\.dsh\profiles\superagent\` | ✅ 已存在 |
 | 插件 checkout | `<checkout>`（profile 以 `link:` 指向它） | ✅ 已 link |
-| 状态目录 `stateDir` | `C:/Users/<you>/.dsh/state/superagent`（数据库、锁、worker shim、agent 的 git 配置、工单目录） | ✅ 配置好；目录已创建，含 `orchestrator.sqlite` |
+| 状态目录 `stateDir` | `<you>/.dsh/state/superagent`（数据库、锁、worker shim、agent 的 git 配置、工单目录） | ✅ 配置好；目录已创建，含 `orchestrator.sqlite` |
 | 模型凭据 | `%USERPROFILE%\.dsh\.credentials.yaml` 的 `refs: OPENCODE_GO_API_KEY` | ✅ 已存在 |
 | GitHub 智能体账户 | 单独的 GitHub 用户；面板 CLI 填 `gh.exe` 的绝对路径，账号由 `GH_CONFIG_DIR` 隔离（第 6 节） | **仅 Mode B 需要**；Mode A 不要求第二个账号（§6.0） |
 | 被操作的仓库 | `github.com/<owner>/<name>` + 本地 clone（供 `git worktree` 使用） | ⏳ 需要你指定（试验田请用可折腾的小仓，**不要用生产仓**） |
@@ -399,7 +399,7 @@ gh --version                                                       # 2.48 以上
 
 | 依据 | 实测 |
 | --- | --- |
-| 官方应用加载的就是本机一个普通 profile | 它的后端进程命令行：`…\app.asar\dsh\node_modules\@deepseek-ai\dsh-desktop-host\lib\index.js  …\app.asar\dsh  C:\Users\<you>\.dsh\profiles\desktop`——第三个参数就是 profile 目录 |
+| 官方应用加载的就是本机一个普通 profile | 它的后端进程命令行：`…\app.asar\dsh\node_modules\@deepseek-ai\dsh-desktop-host\lib\index.js  …\app.asar\dsh  <you>\.dsh\profiles\desktop`——第三个参数就是 profile 目录 |
 | 那个 profile 本来就接受第三方插件 | `profiles\desktop\package.json` 的 `dsh.profile.bundles` 里已有一条 `@copylee/dsh-computer-use`，插件页「已安装插件」把它和 DSH-Superagent 并列显示 |
 | 兼容性闸门会放行 | 应用自带运行时是 `@deepseek-ai/dsh-* 0.2.1-rc.5`（从 `app.asar` 里读出的 manifest）。加载规则写明**插件自己声明了 `engines.dsh` 就只看这一条，peerDependencies 不参与，预发布版本参与范围**；本插件声明 `^0.2.1-alpha.2`，实算 `satisfies('0.2.1-rc.5', …) = true`。不满足时不是崩，而是 `skipping profile bundle <名字>: <原因>` |
 
@@ -418,7 +418,7 @@ gh --version                                                       # 2.48 以上
    ```yaml
    - id: dsh-superagent
      config:
-       stateDir: C:/Users/<you>/.dsh/state/superagent
+       stateDir: <you>/.dsh/state/superagent
    - id: dsh-superagent-inbox
      disabled: false
    ```
@@ -442,7 +442,7 @@ gh --version                                                       # 2.48 以上
 
 ### 4.1 文件与内容
 
-路径：`%USERPROFILE%\.dsh\profiles\superagent\cordis.patch.yml`。这是 profile 的"补丁层"，在 bundle 默认配置之后生效。内容如下（把 `C:/Users/<you>` 换成你的用户名，其余逐字）：
+路径：`%USERPROFILE%\.dsh\profiles\superagent\cordis.patch.yml`。这是 profile 的"补丁层"，在 bundle 默认配置之后生效。内容如下（把 `<you>` 换成你的用户名，其余逐字）：
 
 ```yaml
 # Your patch layer for this dsh profile, applied after every bundle layer:
@@ -462,7 +462,7 @@ gh --version                                                       # 2.48 以上
 # cannot be changed from the panel later; forward slashes are fine on Windows.
 - id: dsh-superagent
   config:
-    stateDir: C:/Users/<you>/.dsh/state/superagent
+    stateDir: <you>/.dsh/state/superagent
 
 # The bundle inserts no model of its own: it uses the profile's default model for
 # Evals and for Executor Sessions. Mirror the desktop profile's provider so the
@@ -504,7 +504,7 @@ gh --version                                                       # 2.48 以上
 | --- | --- | --- | --- |
 | `webserver` | `host` | `127.0.0.1` | 只监听本机回环，外网访问不到 |
 | `webserver` | `port` | `3082` | **CLI 路径**的面板端口。桌面应用会用自己的 overlay 改成随机端口（见 4.5）；改这里后要同步 `--url` / `DSH_SUPERAGENT_URL` |
-| `dsh-superagent` | `stateDir` | `C:/Users/<you>/.dsh/state/superagent` | **必须是绝对路径**。存数据库、锁、`worker-bin` 命令 shim、agent 的 git 配置，默认还存工单目录 `work` |
+| `dsh-superagent` | `stateDir` | `<you>/.dsh/state/superagent` | **必须是绝对路径**。存数据库、锁、`worker-bin` 命令 shim、agent 的 git 配置，默认还存工单目录 `work` |
 | | `promptMaxChars` | （未写，默认 100000） | 保存的 prompt 配置上限 |
 | | `admissionContextMaxPages` | （未写，默认 10） | 一次研判最多读几页 Thread 上下文 |
 | | `admissionContextTimeoutMs` | （未写，默认 15000） | 单次上下文读取超时 |
@@ -617,7 +617,7 @@ superagent profile 不引入自己的模型来源；它用 profile 的默认模�
 ```yaml
 - id: dsh-superagent
   config:
-    stateDir: C:/Users/<you>/.dsh/state/superagent
+    stateDir: <you>/.dsh/state/superagent
     mode: local          # github（默认）| local
 - id: dsh-superagent-github
   disabled: true         # 没有仓库可轮询，GitHub 来源必须关掉
@@ -690,7 +690,7 @@ gh api users/<agent-login> --jq '{login: .login, id: .id}'
 - `src/infra/environment.ts` 的 `agentVariables()`：给 worker 环境（以及插件进程）注入 `GH_CONFIG_DIR=<stateDir>\gh-config`；
 - `src/deployment.ts` 的 `workerProbe()`：账号检查也显式传同一个 `GH_CONFIG_DIR`（因为检查发生在 `applyEnvironment()` 之前）。
 
-本机 `stateDir` = `C:/Users/<you>/.dsh/state/superagent`，所以：
+本机 `stateDir` = `<you>/.dsh/state/superagent`，所以：
 
 ```
 智能体的 gh 配置目录 = %USERPROFILE%\.dsh\state\superagent\gh-config
@@ -881,7 +881,7 @@ git -C "$env:USERPROFILE\src\widgets" remote set-url origin https://github.com/<
 
 上游是 sh 写法（`$DSH_SUPERAGENT_*` + `&&`）。Windows 上准备命令通过 **`cmd.exe /d /s /c`** 执行，所以要用 `%VAR%` 和 cmd 语法。因为 cmd 没有 `${VAR:-默认值}` 这种"空值取默认"的写法，**推荐写成 `.cmd` 包装器**（下面的脚本会处理 PR head 为空的情况）。
 
-创建 `C:\Users\<you>\bin\prepare-ticket.cmd`（**CRLF 换行**）：
+创建 `<you>\bin\prepare-ticket.cmd`（**CRLF 换行**）：
 
 ```bat
 @echo off
@@ -908,7 +908,7 @@ exit /b 0
 然后在面板 **准备命令** 里填（路径无空格时不必加引号；有空格时写成 `"C:\path with space\prepare-ticket.cmd"`）：
 
 ```
-C:\Users\<you>\bin\prepare-ticket.cmd
+<you>\bin\prepare-ticket.cmd
 ```
 
 用到的执行环境变量（面板里点变量名可直接插入）：
@@ -1104,7 +1104,7 @@ node $dshBin --profile superagent --patch "<userData>\runtime.patch.yml" --no-op
     port: 3099
 - id: dsh-superagent
   config:
-    stateDir: C:/Users/<you>/AppData/Local/Temp/sa-test
+    stateDir: <you>/AppData/Local/Temp/sa-test
 "@ | Set-Content -Encoding utf8 "$env:TEMP\sa-test.yml"
 
 node "$env:APPDATA\npm\node_modules\@deepseek-ai\dsh\lib\bin.js" `
@@ -1439,8 +1439,8 @@ title: 首单只读验证（勿改文件）
 | DSH home | `%USERPROFILE%\.dsh` |
 | profile | `%USERPROFILE%\.dsh\profiles\superagent` |
 | 机器配置 | `%USERPROFILE%\.dsh\profiles\superagent\cordis.patch.yml` |
-| 状态目录 | `C:/Users/<you>/.dsh/state/superagent` |
-| 工单目录 | `C:/Users/<you>/.dsh/state/superagent/work`（默认） |
+| 状态目录 | `<you>/.dsh/state/superagent` |
+| 工单目录 | `<you>/.dsh/state/superagent/work`（默认） |
 | 模型凭据 | `%USERPROFILE%\.dsh\.credentials.yaml`（refs：`OPENCODE_GO_API_KEY`） |
 | DSH 全局安装 | `%APPDATA%\npm\node_modules\@deepseek-ai\dsh` |
 | CLI 日志/控制 | `<checkout>\.artifacts\` |

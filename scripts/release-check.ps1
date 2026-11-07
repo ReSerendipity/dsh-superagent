@@ -107,7 +107,8 @@ Check 'attribution present' {
   Need ($license -like '*DeepSeek Harness Team*') 'LICENSE lost the upstream copyright line'
   Need ($zh -like "*$upstream*" -and $en -like "*$upstream*") 'locale metadata does not name upstream'
   Need ($package.license -eq 'MIT') 'package.json licence is not MIT'
-  Need (($package.repository | ConvertTo-Json -Compress) -like "*$upstream*") 'package.json repository does not point at upstream'
+  Need (($package.repository | ConvertTo-Json -Compress) -like '*ReSerendipity/dsh-superagent*') 'package.json repository does not point at this repository'
+  Need (($package.description -like "*$upstream*") -and (($package.contributors | ConvertTo-Json -Compress) -like '*DeepSeek Harness Team*')) 'package.json attribution does not name upstream'
   'README, NOTICE, LICENSE, locale and package metadata all name upstream'
 }
 

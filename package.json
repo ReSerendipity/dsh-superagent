@@ -1,6 +1,9 @@
 {
   "name": "dsh-superagent",
-  "author": "DeepSeek Harness Team <team@dsh.dev>",
+  "author": {
+    "name": "ReSerendipity",
+    "url": "https://github.com/ReSerendipity"
+  },
   "license": "MIT",
   "version": "0.4.0",
   "private": true,
@@ -125,7 +128,7 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/deepseek-ai/dsh-superagent-prototype.git"
+    "url": "git+https://github.com/ReSerendipity/dsh-superagent.git"
   },
   "homepage": "https://github.com/ReSerendipity/dsh-superagent",
   "bugs": {

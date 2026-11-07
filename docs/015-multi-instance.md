@@ -36,8 +36,8 @@
      config: { host: 127.0.0.1, port: 3083 }
    - id: dsh-superagent
      config:
-       stateDir: C:/Users/<you>/.dsh/state/team-b
-       configPath: C:/Users/<you>/dsh-superagent/team-b.settings.json
+       stateDir: <you>/.dsh/state/team-b
+       configPath: <you>/dsh-superagent/team-b.settings.json
    ```
 
 3. **跑起来**：
@@ -105,7 +105,7 @@ gh auth login
      `--instance` 参数已不存在）。示例：
 
      ```powershell
-     $env:SUPERAGENT_DATA_HOME = 'C:\Users\Doro\.dsh\state\team-b'
+     $env:SUPERAGENT_DATA_HOME = '<you>\.dsh\state\team-b'
      node "$env:APPDATA\npm\node_modules\@deepseek-ai\dsh\lib\bin.js" --profile superagent --patch .\team-b.yml --no-open
      ```
    - **迁移（老 workspace 怎么归位）**：旧 workspace 与旧 Session 仍在 `~/.dsh/storages/workspace.json` 与
