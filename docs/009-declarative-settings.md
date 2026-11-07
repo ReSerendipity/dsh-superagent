@@ -80,7 +80,7 @@
   - **改实例集合仍重启一次**：Source 的轮询循环随插件挂载，无法在运行中的 pass 下面热插拔；此时日志会写明 `changed the Source instances (a -> b); restarting to mount them`。所以「热加载」的范围是策略/执行/提示词等非实例字段，实例集合的增删仍是一次重启——这不是退步，是把原先「什么都要重启」收窄到「只有这一种要重启」。
 - 不支持 YAML。
 - 不写回：面板改动不会同步进文件（单向：文件 → 存储）。
-- 未提供 JSON Schema 文件给编辑器自动补全（`pnpm typecheck` 与 `SettingsSchema` 是当前唯一的校验）。
+- ~~未提供 JSON Schema 文件给编辑器自动补全~~ → **已提供（2026-11-07）**：`schema/declarative-settings.schema.json`，由 `SettingsSchema` **生成**（`src/app/config-schema.ts` + `scripts/export-settings-schema.ts`），不是手写的副本。用法见 §10。
 
 ## 8. 示例文件
 
@@ -117,3 +117,20 @@
 - `routerShards`：Router 分片数（默认 1；**改后需重启**，分片会话在启动时解析）
 
 机器配置（`cordis.patch.yml`）只保留启动接线：`stateDir` 与 `configPath`。把旧键写回机器配置会得到一条明确的报错，提示已移到 Execution settings。
+
+## 10. 编辑器提示（JSON Schema）
+
+在文件第一行加一行 `$schema`，VS Code（内置 JSON 语言服务）就会按块名补全、标错：
+
+```json
+{
+  "$schema": "./schema/declarative-settings.schema.json",
+  "policy": { "...": "..." }
+}
+```
+
+- **路径是相对的**：`$schema` 按文件自身位置解析。文件若不在仓里，就写 `file:///C:/Users/<你>/APP/repository/dsh-superagent/schema/declarative-settings.schema.json`，或直接引用 schema 里的 `$id`。
+- **schema 是生成的**：改了 `SettingsSchema` 里的字段后跑 `node --experimental-transform-types scripts/export-settings-schema.ts` 重新生成。`tests/config-schema.spec.ts` 会比对「仓库里的文件」与「现场重新生成的结果」，忘记重新生成时它**会红**——这样「文件存在」与「文件是当前的」不会被混为一谈。
+- **三条约束写进了 schema**：每个块都是可选的（`required` 为空，所以只声明 `policy` 是合法的）；顶层未知键被拒（`policies` 这种拼写错误会在编辑器里报错，而不是悄悄保留已存块）；`$prune` 只有一个合法子键 `sources`。
+- **`default` 只是提示**：schema 里保留了字段默认值供补全展示，但 JSON Schema 的 `default` 不参与校验；真正生效的默认值仍由 `SettingsSchema` 在解析时填。
+

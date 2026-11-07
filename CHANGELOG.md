@@ -30,6 +30,19 @@ force. `tests/config-watch.spec.ts` pins the watcher's properties (one save one 
 atomic rename survives, close is final); the negative control that drops the basename filter turns the neighbour
 case red, so the guard is real and not vacuous.
 
+### Added — a JSON Schema the editor can follow while the settings file is written
+
+The declarative settings file was validated only when the runtime read it, so a typo in a block name looked fine
+until the next restart. `src/app/config-schema.ts` now generates `schema/declarative-settings.schema.json` from
+`SettingsSchema` — generated, not a hand-kept copy, because a stale copy marks a valid field as an error and
+teaches the team to ignore the squiggles. Three properties are deliberate: every block stays optional (a partial
+file is a safe overlay), an unknown top-level key is rejected (a typo fails at the editor instead of silently
+keeping the stored block), and `$prune` is added by hand because the loader reads it before validation. A file
+opts in with one `$schema` line — see `docs/009` §10. `tests/config-schema.spec.ts` compares the committed file
+against a fresh generation, with a negative control that deletes one block and expects the comparison to fail, so
+"the file exists" and "the file is current" stay distinguishable. Regenerate after changing a field:
+`node --experimental-transform-types scripts/export-settings-schema.ts`.
+
 ### Changed — this machine's panel overlay now carries the factory discipline
 
 Factory defaults gained the discipline text on 2026-11-06, but a profile keeps whatever the panel saved *before*
