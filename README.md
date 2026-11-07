@@ -10,12 +10,14 @@
 >
 > 本仓库基于上面这个官方原型做适配，目标是让它成为**在 Windows 上可日常使用的深度适配版**：作为插件寄住官方
 > DeepSeek Harness 应用（或独立 profile）、Windows 平台层、管理面板与交付纪律，并补齐官方文章里描述、上游尚未实现的部分
-> （Watchdog 控制回路、Router 分片）。早期的便携 Electron 外壳已于 2026-11-07 从仓库移除。
+> （Watchdog 控制回路、Router 分片）。
 > 上游代码与设计版权归 DeepSeek Harness Team；本仓库新增部分同样以 MIT 发布。与上游的差异逐条记录在
 > [WINDOWS-DELTA.md](docs/WINDOWS-DELTA.md)，上游更新可合并。
 >
-> **本仓库独立维护。** 2026-11-06 重建过历史，当前是一条独立历史（0.3.0 为起点），不再沿用任何前身的提交史；与上游的差异以 [WINDOWS-DELTA.md](docs/WINDOWS-DELTA.md) 的逐条清单为准，上游更新按该文件 §5 的方式移植。
-> docs/011–docs/018 的部分内容与已移除的 `windows-app/` 最初由 [Check-mj 的 Windows 移植](https://github.com/Check-mj/dsh-superagent-windows) 编写（同为 MIT），三处来源的分工在 [NOTICE](NOTICE) 里写明。
+> **本仓库独立维护**，与上游的差异以 [WINDOWS-DELTA.md](docs/WINDOWS-DELTA.md) 的逐条清单为准，上游更新按该文件 §5 的方式移植。
+> docs/011–docs/018 的部分内容最初由 [Check-mj 的 Windows 移植](https://github.com/Check-mj/dsh-superagent-windows) 编写（同为 MIT），三处来源的分工在 [NOTICE](NOTICE) 里写明。
+>
+> 变更历史（含 2026-11-06 的历史重建与 2026-11-07 移除的便携 Electron 外壳）见 [CHANGELOG](CHANGELOG.md)；外壳时期的做法见 [docs/016](docs/016-multi-instance-app.md)。
 >
 > **This repository is the Windows adaptation of the official project above, not an official DeepSeek product.**
 > The upstream code and design are MIT-licensed by the DeepSeek Harness Team; the additions here are MIT as well.
@@ -67,8 +69,8 @@ DSH-Superagent 把 DeepSeek 团队最新的 SuperAgent 形态搬进 DSH 工具�
 ## 安装（当前路线）
 
 **推荐：装进官方 DeepSeek Harness 应用。** 应用里 插件 → 添加插件，框里接受三种输入：npm 包名、GitHub 仓库地址
-（带完整 commit）、**本地目录路径**。本地目录会被记成 `link:`；自 0.4.0 起产物自带依赖，所以这条路也能直接跑
-（此前 `link:` 不装依赖会起不来，见 `docs/021` §2.11–§2.12）。装完重启应用，侧栏出现 DSH-Superagent。
+（带完整 commit）、**本地目录路径**。本地目录会被记成 `link:`；自 0.4.0 起产物自带依赖，所以这条路也能直接跑。
+装完重启应用，侧栏出现 DSH-Superagent。
 注意：这个框**不接受 `.tgz` 文件路径**——tarball 走下面的命令行路线。
 
 **命令行 / 独立 profile：**
@@ -134,7 +136,7 @@ Windows 上，让它能像普通软件一样安装、启动、常驻，并把设
 ## 多实例 / 多上下文边界
 
 一个后端只服务一个 `stateDir`（锁保护）。多个上下文边界 = 多个 profile / 多个 `stateDir`，各自独立重启、独立 Watchdog。
-详见 [`docs/015`](docs/015-multi-instance.md)；[`docs/016`](docs/016-multi-instance-app.md) 只记录已移除外壳的历史做法。
+详见 [`docs/015`](docs/015-multi-instance.md)。
 
 ## 控制回路与分片
 
@@ -148,10 +150,6 @@ Windows 上，让它能像普通软件一样安装、启动、常驻，并把设
 | `routerShards` | 1 | Router 分片数，按 Thread 固定分配；**改后需重启** |
 
 设计与取舍见 [`docs/012`](docs/012-watchdog.md)、[`docs/017`](docs/017-independent-layer.md)。
-
-## 桌面外壳（已移除）
-
-便携 Electron 外壳（`windows-app/`）连同根目录 `install.ps1`、构建产物与专属测试已于 2026-11-07 移除，源码与历史留在 git 与 `CHANGELOG`。当前只维护插件路线：安装见上文，第二实例见 [`docs/015`](docs/015-multi-instance.md)。
 
 ## 发布者
 
