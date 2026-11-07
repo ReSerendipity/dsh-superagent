@@ -329,11 +329,13 @@ dsh plugin --profile <name> add "file:<abs>/dist/dsh-superagent-0.3.0.tgz"
 | 纪律段落写入团队三节 | 面板 live 提示词 `current.config`，`source=panel` | 实测：`GET /orchestrator/api/prompts` 返回 `revision` 递增、三段长度可测；communication 10241 / scope 2997→**3180** / delivery 4680→5080 字符 |
 | 证据必须落在交付消息内（M2 后新增） | 同上，`revision 4` | 实测：PUT 带 `baseRevision=3` 乐观锁 → `{"revision":4,"effect":"next-request","context_delivery":"injected"}`；回读确认新句存在、communication 与 scope 逐字节未变、`skills` 仍含 `orchestration-discipline` |
 | 默认值真的随安装落地 | `prompts/team/*.md` → 后端 `defaults` | **实测（2026-11-06，桌面应用拉起的后端）**：`GET /orchestrator/api/prompts` 的 `defaults` 三节各自含 `VERIFICATION-DISCIPLINE-V1`，长度 communication 10 093 / scope 2 738 / delivery 5 182 |
-| 默认值是否**生效**于本机实际提示词 | 同上，`current` vs `defaults` | **未生效**：同一响应的 `current`（`revision 5`、`source: panel`、`savedAt 2026-11-06T02:46:04Z`）三节含旧标记 `DORO-DISCIPLINE-V1`、**不含** `VERIFICATION-DISCIPLINE-V1`（10 241 / 3 180 / 5 082）。面板覆盖层早于默认值改动，先存的那一份一直赢。所以"缺口已闭合"只对**新装 profile** 成立；本机要在面板把三节重存为默认值才算走到实际提示词。复跑判据：比对 `current.config.<节>` 与 `defaults.<节>` 的标记名 |
+| 默认值是否**生效**于本机实际提示词 | 同上，`current` vs `defaults` | **未生效（2026-11-06 实测）**：同一响应的 `current`（`revision 5`、`source: panel`、`savedAt 2026-11-06T02:46:04Z`）三节含旧标记 `DORO-DISCIPLINE-V1`、**不含** `VERIFICATION-DISCIPLINE-V1`（10 241 / 3 180 / 5 082）。面板覆盖层早于默认值改动，先存的那一份一直赢。所以"缺口已闭合"只对**新装 profile** 成立。复跑判据：比对 `current.config.<节>` 与 `defaults.<节>` 的标记名 |
+| 本机覆盖层已重存为默认值（2026-11-07 收口） | `orchestrator.sqlite` 的 `prompt-version:8` / `prompt-revision` | **已生效**：把三节正文替换为 `prompts/team/*.md` 当前内容（`source: panel`、`previousRevision 7`、`savedAt 2026-11-07T06:01:34.208Z`），`skills.orchestration-discipline` 原样保留；回读 `current.config` 三节标记全部变为 `VERIFICATION-DISCIPLINE-V1`（10 101 / 2 743 / 5 309），`DORO-DISCIPLINE-V1` 在整份记录里已不存在。改前有库备份 |
 
 > ✅ **耐久性缺口已闭合（2026-11-06）**：通用纪律已写入仓库默认值 `prompts/team/{communication,scope,delivery}.md`，全新安装也会带上它；代价是每轮请求两侧各多 1,572 字符，`model-surface` 的预算因此从 59,000/40,500 提到 61,000/42,500（实测基线余量只有 449/159，不提高就塞不下任何规则）。
 >
-> ⚠️ **闭合的范围只有"出厂"**：本机自己这台面板仍是旧覆盖层（`revision 5` 带 `DORO-DISCIPLINE-V1`），上一行右列的实测就是这件事的证据。判断"某台安装有没有纪律"要看**它**的 `current.config`，不能看仓库默认值，也不能看 `prompts/team/*.md` 存在于磁盘上。
+> ✅ **本机这台也走到了（2026-11-07）**：`prompt-version:8` 已把三节重存为默认值，`current` 与 `defaults` 的标记名一致。判断"某台安装有没有纪律"仍要看**它自己**的 `current.config`——仓库默认值与磁盘上的 `prompts/team/*.md` 都不能替代这一步。
+
 >
 > **未随默认值发布的只有一条**：原纪律里"先读 `docs/agent-contract.md`"——该文件在本仓与被监听仓**都不存在**，作为出厂默认会把每一套安装的 agent 派去读一个读不到的东西。本机 profile 里那句已改为条件式查找（提示词 revision 5）。
 

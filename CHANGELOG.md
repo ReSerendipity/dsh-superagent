@@ -30,6 +30,15 @@ force. `tests/config-watch.spec.ts` pins the watcher's properties (one save one 
 atomic rename survives, close is final); the negative control that drops the basename filter turns the neighbour
 case red, so the guard is real and not vacuous.
 
+### Changed — this machine's panel overlay now carries the factory discipline
+
+Factory defaults gained the discipline text on 2026-11-06, but a profile keeps whatever the panel saved *before*
+that change: the stored revision wins over the files. This machine was still on `revision 5`'s
+`DORO-DISCIPLINE-V1`. The three sections were re-saved from `prompts/team/*.md` as `revision 8`
+(`source: panel`, `previousRevision 7`, `skills.orchestration-discipline` preserved), so `current` and `defaults`
+now carry the same `VERIFICATION-DISCIPLINE-V1` marker. The check is the marker names in the store, not the
+existence of the files — see `docs/021-feature-evidence.md` §3.2.
+
 ## [0.4.0] — 2026-11-06
 
 ### Added — the Policy as three questions a person already asks
