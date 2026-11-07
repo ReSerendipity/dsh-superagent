@@ -269,6 +269,20 @@ dsh plugin --profile <name> add "file:<abs>/dist/dsh-superagent-0.3.0.tgz"
 **这一节能说的**：自包含产物让"本地目录"这条路与 git 路等价了，且是在应用里、在重建的坏条件下验出来的。
 **这一节不能说的**：不能说"预设的保存-重进在应用里验过"——那一腿故意没在你的部署上做（会覆盖你改过的人格文），它由 jsdom 的 PS-4 证明；也不能把误点保存说成"未影响部署"，它落了盘、只是被逐字节还原了。
 
+### 2.13 首跑卡的真机验收与 vfix 残留清理（2026-11-07）
+
+| 项 | 事实 |
+|---|---|
+| 提交 | `25a3d9b feat(panel): guide the first open with three steps, as a card`（12 个文件；`1219 passed / 48 skipped`）。它**尚未推送**，所以真机验收走的是刚修好的**本地目录**路：`pnpm pack:plugin` → `dist\dsh-superagent-0.4.0.tgz`（sha256 `ce0d732f9f2fc9c6…`）解到 `repository\fr6-check-25a3d9b\package`（无 `node_modules`） |
+| 装入 | 插件页卸载 `git+…#8775d6d` → 「本地目录」填上面这个路径 → 立即启用。**组件在进程内直接 5 运行中 / 1 已停用**，不再像 §2.11 那样非重启不可——PE-6 的附带效果 |
+| 目视 | 概览顶部三步卡渲染；第一步显示"已有来源在收：GitHub 仓库或本地收件目录"（与 `health.github=ready`、`health.inbox=ready` 一致，不是拿配置非空冒充）；点「跳到派单框」后 `focused_element` = `编辑 一句话标题，例如：把登录页的主按钮改成蓝色`，页面同时滚到派单区；卡片不是弹窗，下方「这个面板是什么」「派一张工单」照常可达 |
+| 持久 | 点「不再显示」→ 卡片立即消失；菜单「应用 → 退出」→ 重新起 → 卡片**不再出现**（Electron 的 localStorage 跨重启存活）。反面「稍后再看」的语义由 jsdom 测试守着（FR-3），本轮没在真机上重复点 |
+| 现场 | profile 现在钉的是 `link:C:\Users\Doro\APP\repository\fr6-check-25a3d9b\package`——**这是我建的临时目录，是当前运行的依赖**。要么授权推 `25a3d9b` 后换回 `git+…#25a3d9b…`，要么退回 `git+…#8775d6d…`（少一个首跑卡）。目录本身先留着，等这个决定落地再删 |
+| vfix 清理 | `storages\workspace.json` 里 11 个工作区中**恰好只有 1 个**路径不存在：`bc282919-91ec-4fce-8af9-56d9bf03ddf5` = `C:\Users\Doro\.dsh\state\vfix`（MISSING）。做法：备份 `workspace.json.bak-vfix-2026-11-07T10-43-12`（改前 sha256 前缀 `86932394644d4025`）→ 确认应用已退出（0 进程、`superagent.lock` 不存在）→ 同时删 `tables.workspaces` 条目与 `global.workspaceIds` 里的该 id → 原子写回（临时文件 + rename，保留 2 空格缩进与结尾换行）。**回读**：11→10 两处一致，差集恰为 `{bc282919…}`，无新增，`unit/global.defaultWorkspaceId/initialized/archivedSessionIds/pinnedSessionIds` 未变，剩余 10 个路径全部 EXISTS；改后 sha256 前缀 `b88b4e28e3b5332b`，重启应用后**未被回写**（仍是这个值）。目视：侧栏工作区列表已无 `vfix`（10 个工作区 + 默认工作区 + 未分组 = 12 行） |
+| 并发 | 本机另有 agent 在同一 checkout 上工作：`c731f49 feat(desktop): 启动前探测钉住的端口…`（00:59:36，只碰 `windows-app/` 与 `docs/015`）由**它**提交并推送，我的 `da1b868` 是作为它的祖先一起上去的——那一推不是我做的。本轮全程只 stage 自己的文件，`git status --porcelain -- <我的路径>` 为空可证；在它落库后我重取过一次基线（1217 全绿 + 它的 `node --test` 6/6） |
+
+**这一节不能说的**：不能说"首跑卡在真机上全流程验过"——「稍后再看」的真机语义没重复点，它只有 FR-3 的 jsdom 证据；也不能把当前 `link:` 现场说成正常交付形态，它是我为了验收临时造的。
+
 ## 3. 补上游未做的机制（默认关闭）
 
 | 声称的能力 | 代码 | 证据 |
