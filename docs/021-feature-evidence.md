@@ -283,6 +283,19 @@ dsh plugin --profile <name> add "file:<abs>/dist/dsh-superagent-0.3.0.tgz"
 
 **这一节不能说的**：不能说"首跑卡在真机上全流程验过"——「稍后再看」的真机语义没重复点，它只有 FR-3 的 jsdom 证据；也不能把当前 `link:` 现场说成正常交付形态，它是我为了验收临时造的。
 
+### 2.14 收口：术语表入口的真机验收与最终 pin（2026-11-07）
+
+| 项 | 事实 |
+|---|---|
+| 推送 | `03fcb1d..fca9f07`（1 个提交：术语表入口 + FR-5 真实测）。`gh api refs/heads/main` 回读 `fca9f075055273f17a9a41a0f0f494194f0d49fc`；远端 tag 仍只有 `v0.3.0` |
+| 最终 pin | desktop profile = `git+https://github.com/ReSerendipity/dsh-superagent.git#fca9f075055273f17a9a41a0f0f494194f0d49fc`，`bundles` 含插件，安装副本是**真实目录**；`lib/client.js` sha256 前缀 `059e5a42e4f0247b` 与 `git show fca9f07:lib/client.js` 相同（`lib/index.js` 仍是 `a0cd9702fad457d9`，本轮只改了 client 侧） |
+| 目视 | 重启后 header 读作 `DSH-Superagent (?) 术语表`——带字入口在标题旁；点它弹出双语对照表（中文/English/含义 三列，角色/来源/触发/…分组行），点「关闭」后 `对话框 术语表` 不再存在；同一次重启后首跑卡**仍不出现**（§2.13 的「不再显示」标记跨重装存活） |
+| 后端 | `GET /orchestrator/api/state`：12 部件全 ready、`setup.problem=null` |
+| 现场 | `repository\` 下已无本轮任何临时目录（`dsh-superagent-0.4.0`、`pe6-check-8775d6d`、`fr6-check-25a3d9b` 均已删）；只剩 checkout 与历史 bundle。`storages\workspace.json` 保持 §2.13 清理后的 10 个工作区 |
+| 测试 | `1221 passed / 48 skipped`（72 文件 + 1 跳过）；`pnpm typecheck` 绿 |
+
+**这一节不能说的**：不能说"发布完成"——仓库仍 private、未发 Release、未打新 tag；`release:check` 的两项在线检查要等转公开并发 Release 才会绿（`docs/020`）。
+
 ## 3. 补上游未做的机制（默认关闭）
 
 | 声称的能力 | 代码 | 证据 |
