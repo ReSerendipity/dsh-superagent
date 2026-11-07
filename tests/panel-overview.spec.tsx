@@ -217,3 +217,19 @@ it('says a Source is connected only when its own health reports ready', async ()
   await click(find(zh.onboardStep1Action))
   expect(document.querySelector('.dt-settings-link[aria-current="page"]')?.textContent).toBe(zh['settingsGroup.source'])
 })
+
+it('shows no first-run card when the browser refuses storage, and the page still works', async () => {
+  const original = Object.getOwnPropertyDescriptor(window, 'localStorage')!
+  let reads = 0
+  Object.defineProperty(window, 'localStorage', { configurable: true, get() { reads++; throw new DOMException('storage denied', 'SecurityError') } })
+  try {
+    await mount()
+    // The guide must have actually asked, or this test would pass by never running the code it guards.
+    expect(reads).toBeGreaterThan(0)
+    expect(all('.dt-onboard')).toHaveLength(0)
+    expect(field<HTMLInputElement>(zh.dispatchTitlePlaceholder)).toBeTruthy()
+    expect(text()).toContain(zh.verdictLabel)
+  } finally {
+    Object.defineProperty(window, 'localStorage', original)
+  }
+})

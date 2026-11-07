@@ -48,6 +48,14 @@ repository setting, so someone whose polls keep failing is told the truth rather
 asserted to differ. The mark is per installation, not per language, and when storage cannot be read the card stays
 away rather than nagging (that last branch is written but not tested; docs/022 §14 FR-5 says so).
 
+### Changed — the glossary entry is a word beside the title, not a question mark
+
+The glossary was always there as an icon-only button in the toolbar: a shortcut for people who already know the
+terms, and a mystery for everyone else. It now sits beside the panel title with 术语表 written on it, on every page,
+and the duplicate icon button is gone - one entry per concept. The dialog itself is unchanged. The storage-denied
+branch of the first-run card, previously only written, is now tested by swapping `window.localStorage` for a getter
+that throws and asserting the card stays away while the page still works (and that the getter was actually read).
+
 ### Fixed — the build now carries its own dependencies
 
 Installing the plugin from a local directory in DeepSeek Harness records a `link:` dependency, and pnpm installs no
