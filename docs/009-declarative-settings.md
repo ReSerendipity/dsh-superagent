@@ -129,7 +129,7 @@
 }
 ```
 
-- **路径是相对的**：`$schema` 按文件自身位置解析。文件若不在仓里，就写 `file:///C:/Users/<你>/APP/repository/dsh-superagent/schema/declarative-settings.schema.json`，或直接引用 schema 里的 `$id`。
+- **路径是相对的**：`$schema` 按文件自身位置解析。文件若不在仓里，就写 `file:///C:/Users/<你>/APP/repository/dsh-superagent/schema/declarative-settings.schema.json`，或直接引用 schema 里的 `$id`。**另有一个分发侧限制（2026-11-07 实测）**：插件打包白名单（`package.json` 的 `files`）不含 `schema/`，所以 git / tarball / 应用插件页装出来的副本里**没有**这个 schema 文件——相对写法只在 checkout 里成立，装出来的实例请用 `file:///` 绝对路径（指向 checkout）或 `$id`；让安装副本自带 schema 需要把 `schema` 加进 `files`（尚未做）。
 - **schema 是生成的**：改了 `SettingsSchema` 里的字段后跑 `node --experimental-transform-types scripts/export-settings-schema.ts` 重新生成。`tests/config-schema.spec.ts` 会比对「仓库里的文件」与「现场重新生成的结果」，忘记重新生成时它**会红**——这样「文件存在」与「文件是当前的」不会被混为一谈。
 - **三条约束写进了 schema**：每个块都是可选的（`required` 为空，所以只声明 `policy` 是合法的）；顶层未知键被拒（`policies` 这种拼写错误会在编辑器里报错，而不是悄悄保留已存块）；`$prune` 只有一个合法子键 `sources`。
 - **`default` 只是提示**：schema 里保留了字段默认值供补全展示，但 JSON Schema 的 `default` 不参与校验；真正生效的默认值仍由 `SettingsSchema` 在解析时填。

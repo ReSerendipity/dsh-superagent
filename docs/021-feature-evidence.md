@@ -296,6 +296,22 @@ dsh plugin --profile <name> add "file:<abs>/dist/dsh-superagent-0.3.0.tgz"
 
 **这一节不能说的**：不能说"发布完成"——仓库仍 private、未发 Release、未打新 tag；`release:check` 的两项在线检查要等转公开并发 Release 才会绿（`docs/020`）。
 
+### 2.15 pin 升到 0426b6e、FR-5 真 Electron 复测与 schema 分发缺口（2026-11-07）
+
+| 项 | 事实 |
+|---|---|
+| 换 pin | desktop profile 的 `dsh-superagent` 依赖由 `…#fca9f07…` 改为 `git+https://github.com/ReSerendipity/dsh-superagent.git#0426b6e4cb448aa15f6da7d6303730482debe8d3`（`gh api refs/heads/main` 先确认远端 main 即此提交）。**路径与插件页不同**：官方应用插件页是唯一 CLI 入口（命令行 add 会被拒），但本轮 GUI 自动化在后台窗口里点击全部被吞（详见 GOTCHAS），因此改走手动路——直接改 profile `package.json` + `pnpm install`，这正是 `WINDOWS-SETUP.md` §3「回滚」认许的文件级操作；落盘形态逐项核对与插件页安装完全一致（`dependencies`/`dsh.profile.bundles`/`pnpm-lock.yaml` 的 `resolution: {commit: 0426b6e…}` 三处齐，`node_modules\dsh-superagent` 是自包含真实目录） |
+| 复验（副本） | 安装副本 `lib/client.js` sha256 `c15c53f932856218…` 与 `git show 0426b6e:lib/client.js` **相同** |
+| 复验（应用） | 应用经原生菜单「应用 → 退出」干净退出（全部进程消失、后端一并退出），重启后侧栏 DSH-Superagent 面板照常：运行判读「正常（对应 CLI 退出码 0）」、七个页签齐、header 仍读 `DSH-Superagent (?) 术语表`（GL-3 判据在新 pin 上不回退）、首跑卡仍不出现 |
+| 5b9f2d2 | `tests/config-schema.spec.ts` 4/4 绿（含负控）；`node --experimental-transform-types scripts/export-settings-schema.ts` 现场重生成与仓内文件逐字节一致。**缺口**：插件 `package.json` 的 `files` 白名单是 `['lib','cordis.patch.yml','locale/*.json','README.md','prompts','skills']`，**不含 `schema/`**——git 安装的副本里没有 `schema/declarative-settings.schema.json`，docs/009 §10 的 `"$schema": "./schema/…"` 相对写法只在 checkout 里可用，纯应用安装用户只剩 `file:///` 绝对路径或 `$id`（后者是 github.com 页面 URL，编辑器取不到裸 JSON）。属 feat 负责人的一行打包修正（`files` 加 `schema`），本轮不代改 |
+| 声明式配置实测 | 顺手把声明式配置在**全新后端**上端到端跑通：一次性 profile（独立 stateDir，避开与 desktop 的锁）`configPath` 指向声明式 JSON（含 `$schema` 行——`$` 键校验前剥离，服务照常启动），`sources.github`（repository + cli）、`policy.sources.github.allowed` 三个块生效，`setup.problem` 从 `agentCliSignedOut`/未配置走到 **null**，来源页 GitHub 与本地收件目录双「运行中」。中途两次实测口径：cli 指向 `.cmd` 包装器时 Node 直接 spawn 报 `EINVAL`（源码 spawn 不带 shell），换成裸 `gh.exe` + 后端进程环境注入 `GH_CONFIG_DIR` 后 ready |
+| FR-5 真 Electron | 此前只有 jsdom 层（§14 FR-5）。本轮以 **Electron 44.7.0 真渲染器**复测（与两套外壳同大版本）：加载真实后端服务的面板，**shell 启动后、面板挂载前**把 `window.localStorage` 换成抛 `SecurityError` 的 getter（判据原文「换掉再渲染」），再以真实点击打开侧栏 DSH-Superagent 入口。结果：`.dt-onboard` 卡片 **0** 张、`[role="dialog"]` **0**、派单输入框在、`.dt-verdict` 含「运行判读」、**读取计数 12 > 0**（反空过）。对照跑（storage 正常、清掉标记）卡片正常渲染 1 张——证明不是空过。判据 FR-5 至此有 jsdom + 真 Electron 两层证据 |
+| 测试 | 全量 `1229 passed / 1 failed / 48 skipped`——唯一失败是 `service-script-windows.spec.ts` 的 stop 记录用例，**单跑该文件 4/4 绿**（全套并发时的抖动，见 GOTCHAS）；`tests/config-schema.spec.ts` 4/4 绿 |
+| 图证 | README 两张展示图（`docs/assets/readme-*-20261107.png`）的来源清单：启动方式 = 一次性 CLI profile `dsh --profile fr5-check`（声明式 JSON 驱动，独立 stateDir，插件为本 checkout `link:` 装入，代码即 `0426b6e`）；端口 `127.0.0.1:3082`；无模型/权重加载（面板 UI 不依赖）；截图工具 = Electron 44.7.0 `webContents.capturePage`（本地 harness，视口 1440×1000，裁剪到面板自身 `.dt-page` 区域，无桌面/任务栏/用户名入画）；引导完成后再截（首跑卡在 harness 自身存储里已「不再显示」，画面为引导后的空态） |
+| 现场 | 一次性 profile `fr5-check`（profile 目录 + stateDir + 声明式 JSON + gh-config 副本）与临时 harness `local/fr5-electron/`（gitignore 容器）收尾时清理；desktop profile 的 pin 与安装副本保留为本轮终态 |
+
+**这一节不能说的**：不能说"FR-5 在官方应用内验过"——真 Electron 复测的宿主是一次性 CLI profile 的真后端 + 独立 Electron 渲染器，不是官方应用窗口本身；也不能说"schema 缺口已修"——它只是被记录，`files` 白名单没动（feat 归属他人）。插件页换 pin 的 UI 路径本轮没有走通，pin 是文件级改的。
+
 ## 3. 补上游未做的机制（默认关闭）
 
 | 声称的能力 | 代码 | 证据 |
