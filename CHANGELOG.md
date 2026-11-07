@@ -7,6 +7,29 @@ Upstream behaviour is tracked in [`WINDOWS-DELTA.md`](WINDOWS-DELTA.md); this fi
 The npm package id stays `dsh-superagent` (plugin id, profile dependency and internal paths); only the displayed
 product name changed to DSH-Superagent.
 
+## [Unreleased]
+
+### Added — the declarative settings file is applied on save, not on restart
+
+Saving an edit to the file `configPath` names used to mean a service restart: `loadDeclarative` ran once inside
+`Runtime.initialize()`, before setup. The first apply now installs a watcher (`src/app/config-watch.ts`) and a
+later save re-applies the file through the same path, so Policy, Execution and Prompt edits land without leaving
+the panel or restarting the backend.
+
+The watcher rests on three details. It watches the **directory**, because VS Code and Notepad++ save by writing a
+temporary file and renaming it over the target — a handle on the old inode dies silently at that rename. It
+filters by basename, so a neighbouring file in the same folder is not a settings change. And it debounces,
+because one save emits a burst of events: four writes produce one apply, not four.
+
+A change to the **set of Source instances** still restarts once, unchanged: a Source's polling loop is mounted
+with its plugin and cannot be added or removed under a running pass. What changed is the blast radius — before,
+every edit restarted; now only that one kind does, and the log still names the transition.
+
+Fail-open is preserved: a save that breaks the JSON logs one warning and the previously applied settings stay in
+force. `tests/config-watch.spec.ts` pins the watcher's properties (one save one callback, neighbour ignored,
+atomic rename survives, close is final); the negative control that drops the basename filter turns the neighbour
+case red, so the guard is real and not vacuous.
+
 ## [0.4.0] — 2026-11-06
 
 ### Added — the Policy as three questions a person already asks

@@ -46,6 +46,7 @@ import { Sessions } from './sessions.ts'
 import { Settings } from './settings.ts'
 import { instancesOf } from '../policy.ts'
 import { loadDeclarative } from './config-file.ts'
+import { watchDeclarative } from './config-watch.ts'
 import { sourceContextOf, type SourceContextDeps } from './source-context.ts'
 import type { ResourceHost } from './resources.ts'
 import { mainTools, type MainToolsHost } from './tools/main.ts'
@@ -83,6 +84,8 @@ export class Runtime extends Service implements SourceHost {
   private readonly disposers: (() => void)[] = []
   private releaseLock?: () => Promise<void>
   private closingFlag = false
+  /** Whether the declarative settings file is already watched; the watcher lives in `disposers`. */
+  private declarativeWatched = false
   private stopping?: Promise<void>
   /** Every Router Session this process runs, in shard order; shard 0 is `masterId`. */
   private routerIdsValue: string[] = []
@@ -256,10 +259,23 @@ export class Runtime extends Service implements SourceHost {
    * Apply the declarative settings file the machine configuration names, so Sources, Policy, Execution and Prompts
    * can live in version control. A malformed file is logged and ignored: a typo must not stop the service, and the
    * panel keeps showing the settings that were already stored.
+   *
+   * The file is watched from the first apply on, so saving an edit is enough: no service restart, no panel trip.
+   * Only a change to the set of Source instances still costs one restart, because a Source's polling loop is mounted
+   * with the plugin and cannot be added or removed underneath a running pass.
    */
   private applyDeclarativeSettings(): void {
     const path = this.machine.configPath
     if (!path) return
+    if (!this.declarativeWatched) {
+      this.declarativeWatched = true
+      const watcher = watchDeclarative(path, () => {
+        if (this.closing()) return
+        this.ctx.logger.info('dsh-superagent: %s changed; re-applying the declarative settings', path)
+        this.applyDeclarativeSettings()
+      })
+      this.disposers.push(() => { watcher.close() })
+    }
     const current = this.store.settings()
     const result = loadDeclarative(path, current)
     if ('error' in result) { this.ctx.logger.warn('dsh-superagent: %s', result.error); return }

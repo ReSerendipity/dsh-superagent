@@ -292,6 +292,7 @@ Some generic modules still refer directly to GitHub or Feishu:
 | --- | --- |
 | `src/index.ts` | The main plugin entry: reads the machine settings, starts the Runtime, and gives it the restart that a save of a Source's account uses |
 | `src/app/config-file.ts` | Reads the JSON settings file the machine configuration names and overlays its blocks on the stored settings at startup, so Sources, Policy, Execution and Prompts can live in version control; a malformed file is logged and ignored |
+| `src/app/config-watch.ts` | Watches the declarative settings file's directory (so an editor's write-temp-then-rename save does not kill the watcher) and debounces the burst one save emits into a single callback, which the runtime uses to re-apply the file without a restart |
 | `src/app/watchdog.ts` | The external control loop of the official design (§6): builds the scheduled digest of Tickets, load and unhealthy parts, and drives a separate Session that observes and intervenes but never takes work |
 | `src/app/state-store.ts` | The durable key/value seam (docs/017 P4, article §5): the interface a future remote store would implement, and an adapter that delegates to the local store with an optional namespace prefix |
 | `src/app/shards.ts` | Router sharding placement (article §2.1): FNV-1a Thread placement, Session ids per shard, and the load spread; wiring and the opt-in flag are separate |
@@ -430,6 +431,7 @@ Some generic modules still refer directly to GitHub or Feishu:
 | `tests/outbox.spec.ts` | The Outbox on a running Runtime: messages wait while processing is paused or their Source is not installed |
 | `tests/cache.spec.ts` | `TextCache` |
 | `tests/config-file.spec.ts` | The declarative settings file: a partial overlay, record merge for Sources and Policy, and text errors for a missing file, bad JSON or a schema failure |
+| `tests/config-watch.spec.ts` | The declarative file watcher: a save fires one callback, a neighbour file in the same directory does not, an atomic write-temp-then-rename save survives, a burst collapses into one call, and `close()` is idempotent and final |
 | `tests/source-instances.spec.ts` | A Source instance naming its kind: the id default, several instances of one kind selected by kind, and a kind that is not a valid id |
 | `tests/service-script-windows.spec.ts` | The Windows branch of `scripts/dsh-superagent`: its usage, the profile-scoped pidfile and control directory, exit 1 with no pids (also for a recorded pid that is gone), the intentional-stop marker, and a `--respect-stop` restart that leaves it alone |
 | `tests/watchdog.spec.ts` | The Watchdog digest: the state it states, the judgement it asks for, the management-API header, silence when healthy, and the pieces it derives from Health and a Ticket |
@@ -629,6 +631,8 @@ Most built-in instructions live in `prompts/*.md`, with one sentence per line jo
 Every plugin configuration key except `stateDir` is volatile. The panel's Deployment settings and DeepSeek Harness's Plugin Manager edit them through DeepSeek Harness's configuration form; the host writes `cordis.patch.yml` and updates the values in place, and dsh-superagent reads each limit when it uses it, so a change applies without a restart.
 
 A settings save that changes a Source field setup reads, such as an account's CLI, and any save while setup waits, restarts dsh-superagent. DeepSeek Harness's settings service does not serve the entry during that restart, so after its own restart dsh-superagent asks it to read the entry again, and an open form becomes editable again.
+
+The declarative settings file is watched too: the first apply installs a watcher on its directory (not on the file, because an editor saves by writing a temporary file and renaming it over the target), a save's burst of events collapses into one callback, and that callback re-applies the file. Saving an edit therefore needs no service restart; only a change to the set of Source instances still does, because a Source's polling loop is mounted with its plugin.
 
 ## Reviewing a change against real data
 

@@ -19,7 +19,7 @@
     configPath: C:/path/to/superagent.settings.json
 ```
 
-3. 重启服务（`install.cmd -Force` 不会覆盖 `configPath`，它写在 profile 里）。
+3. 启动服务一次（`install.cmd -Force` 不会覆盖 `configPath`，它写在 profile 里）。之后改文件即生效：服务会监听这个文件（见 §7 第一条），保存后自动重新应用，不必再重启。
 
 ## 2. 文件格式
 
@@ -74,7 +74,10 @@
 
 ## 7. 尚未做
 
-- 不支持热加载：改文件需重启服务。
+- ~~不支持热加载：改文件需重启服务。~~ → **已支持（2026-11-07）**：服务启动时把该文件的**父目录**挂上 `fs.watch`（`src/app/config-watch.ts`），按文件名过滤、去抖动（一次保存会连发多个事件），命中后重跑一遍本文件的应用逻辑（`Runtime.applyDeclarativeSettings()`），**不需要重启服务、也不需要进面板**。三处细节是刻意的：
+  - **监听目录而不是文件**：VS Code / Notepad++ 这类编辑器是「写临时文件再 rename 覆盖」，针对文件句柄的 watch 会在 rename 后失效并静默死掉；监听目录能跨过 rename。
+  - **改坏了不留伤**：新内容解析失败时只写 warning，沿用上一次生效的设置（fail-open 不变）。
+  - **改实例集合仍重启一次**：Source 的轮询循环随插件挂载，无法在运行中的 pass 下面热插拔；此时日志会写明 `changed the Source instances (a -> b); restarting to mount them`。所以「热加载」的范围是策略/执行/提示词等非实例字段，实例集合的增删仍是一次重启——这不是退步，是把原先「什么都要重启」收窄到「只有这一种要重启」。
 - 不支持 YAML。
 - 不写回：面板改动不会同步进文件（单向：文件 → 存储）。
 - 未提供 JSON Schema 文件给编辑器自动补全（`pnpm typecheck` 与 `SettingsSchema` 是当前唯一的校验）。
