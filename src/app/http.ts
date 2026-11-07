@@ -14,6 +14,7 @@ import { inboxDir } from '../sources/inbox.ts'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { SettingsConflict, type Settings } from './settings.ts'
+import { DeclarativeConflict, DeclarativeWriteError } from './config-write.ts'
 import { SetupError, type SetupProblem } from '../setup.ts'
 import { UserError, type EngineForPeople, type Ticket } from '../core/index.ts'
 import type { Deployment, Machine } from '../deployment.ts'
@@ -90,7 +91,8 @@ function failure(error: unknown): [number, Record<string, unknown>] {
   if (error instanceof SetupError) return [400, { error: error.message, setup: error.problem }]
   if (error instanceof RouteError) return [error.status, { error: error.message }]
   if (error instanceof UserError) return [error.missing ? 404 : 400, { error: error.message, code: error.code, values: error.values }]
-  if (error instanceof SettingsConflict || error instanceof PromptConflict) return [409, { error: error.message }]
+  if (error instanceof SettingsConflict || error instanceof PromptConflict || error instanceof DeclarativeConflict) return [409, { error: error.message }]
+  if (error instanceof DeclarativeWriteError) return [500, { error: error.message }]
   return [500, { error: error instanceof Error ? error.message : String(error) }]
 }
 

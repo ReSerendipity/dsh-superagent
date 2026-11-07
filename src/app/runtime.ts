@@ -47,8 +47,9 @@ import { feishuSettings } from '../sources/feishu.ts'
 import { health, type Health, type SourceContext, type SourceHost } from '../sources/host.ts'
 import { Sessions } from './sessions.ts'
 import { Settings } from './settings.ts'
-import { instancesOf } from '../policy.ts'
+import { instancesOf, type Settings as SettingsValue, type SettingsSave } from '../policy.ts'
 import { declarativeFileNames, loadDeclarative, resolveDeclarativePath } from './config-file.ts'
+import { DeclarativeWriteBack } from './config-write.ts'
 import { watchDeclarative } from './config-watch.ts'
 import { sourceContextOf, type SourceContextDeps } from './source-context.ts'
 import type { ResourceHost } from './resources.ts'
@@ -58,6 +59,19 @@ import { executorTools, type ExecutorToolsHost } from './tools/executor.ts'
 // Source plugins interact with dsh-superagent exclusively through the `SourceHost` service interface.
 declare module '@deepseek-ai/cordis' { interface Context { orchestrator: SourceHost } }
 const now = (): string => new Date().toISOString()
+
+/** Settings blocks whose values differ; an external declarative change advances their revisions so a stale panel reloads. */
+function changedBlocks(from: SettingsValue, to: SettingsValue): SettingsSave[] {
+  const blocks: SettingsSave[] = []
+  if (JSON.stringify(from.paused) !== JSON.stringify(to.paused)) blocks.push('pause')
+  for (const block of ['policy', 'eval', 'executor'] as const) {
+    if (JSON.stringify(from[block]) !== JSON.stringify(to[block])) blocks.push(block)
+  }
+  for (const id of new Set([...Object.keys(from.sources), ...Object.keys(to.sources)])) {
+    if (JSON.stringify(from.sources[id]) !== JSON.stringify(to.sources[id])) blocks.push(`source:${id}`)
+  }
+  return blocks
+}
 
 /**
  * Composition root of dsh-superagent that connects `Store`, `Setup`, `Engine`, `SourceRegistry`, `Effects`, `Outbox`, `Passes`, `Sessions`, `Settings`, `Prompts`, `DshExecutor`, and `MasterAssessor`.
@@ -105,6 +119,8 @@ export class Runtime extends Service implements SourceHost {
   private statusTimer?: ReturnType<typeof setInterval>
   private statusText?: string
   private statusWarned = false
+  /** This instance's own declarative settings file, when the machine configuration names one. */
+  private readonly declarative?: DeclarativeWriteBack
   private readonly startedAt = new Date().toISOString()
   private readonly sourceDeps: SourceContextDeps
   private readonly toolHost: MainToolsHost & ExecutorToolsHost
@@ -126,6 +142,8 @@ export class Runtime extends Service implements SourceHost {
     try {
       const report = (error: unknown) => { ctx.logger.warn('dsh-superagent: %s', String(error)) }
       const store = opened = this.store = new Store(join(machine.stateDir, 'orchestrator.sqlite'), report)
+      // Panel saves go back into this instance's own file; without one, they stay in the store, which is per instance anyway.
+      this.declarative = machine.configPath ? new DeclarativeWriteBack(machine.configPath) : undefined
       const setup = this.setup = new Setup({ context: ctx, machine, lifetime: this.lifetime, restart })
       const githubId = () => instancesOf(store.settings(), 'github')[0]
       const deployed = () => setup.configured()
@@ -161,7 +179,7 @@ export class Runtime extends Service implements SourceHost {
         tools: (agent, ticket) => ticket ? executorTools(this.toolHost, ticket) : mainTools(this.toolHost, agent) })
       const policyChanged: EngineForSettings['policyChanged'] = (from, to, effects) => { this.engine.policyChanged(from, to, effects) }
       this.settings = new Settings({ store, sources, engine: { policyChanged }, health: board, context: ctx, lifetime: this.lifetime, sessions,
-        sourceHost: this, setup, requestPass: () => { this.passes.request() } })
+        sourceHost: this, setup, requestPass: () => { this.passes.request() }, declarative: this.declarative })
       this.executor = new DshExecutor({ context: ctx, get engine() { return runtime.engine }, store, effects, health: board.claim('worker'), machine,
         lifetime: this.lifetime, sessions, closing: () => this.closing(), paused: () => this.paused(), environment, sourceLink: link,
         repliedTo: trigger => repliedTo({ store, sources }, trigger) })
@@ -299,12 +317,19 @@ export class Runtime extends Service implements SourceHost {
     const path = resolveDeclarativePath(configured)
     if (path !== configured) this.ctx.logger.info('dsh-superagent: using %s for the configured %s', path, configured)
     const current = this.store.settings()
+    // Remember the state we are about to apply, so a later panel save can tell an external edit from its own write.
+    this.declarative?.observe()
     const result = loadDeclarative(path, current)
     if ('error' in result) { this.ctx.logger.warn('dsh-superagent: %s', result.error); return }
     if (JSON.stringify(result.settings) === JSON.stringify(current)) return
     const before = instancesOf(current, 'github').join(',')
     const after = instancesOf(result.settings, 'github').join(',')
-    this.store.saveSettings(result.settings, { source: 'internal', policyVersion: '', policyChanged: false, notified: [] })
+    this.store.atomic(() => {
+      this.store.saveSettings(result.settings, { source: 'internal', policyVersion: '', policyChanged: false, notified: [] })
+      // An external edit is a settings change: advance each affected block's revision so a panel showing older values
+      // has to reload before saving instead of silently reverting the edit.
+      for (const block of changedBlocks(current, result.settings)) this.store.bumpBlock(block)
+    })
     this.ctx.logger.info('dsh-superagent: applied the declarative settings in %s', path)
     // A Source's polling loop is started when its plugin mounts, which happens before this file is applied. A changed set
     // of instances therefore needs one restart, exactly like a changed account: otherwise a Source added here would be

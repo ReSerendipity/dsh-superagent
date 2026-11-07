@@ -12,6 +12,7 @@ import { changedPaths, settingsNotice } from './notices.ts'
 import type { Sessions } from './sessions.ts'
 import { setupChanged, type Setup } from './setup.ts'
 import type { Store } from './store.ts'
+import type { DeclarativeWriteBack } from './config-write.ts'
 import { KV } from '../kv.ts'
 
 /**
@@ -71,6 +72,8 @@ export interface SettingsHost {
   readonly setup: Pick<Setup, 'configured' | 'checkAccounts' | 'blockCommands' | 'restart'>
   /** Triggers an immediate pass so work newly allowed by a settings save runs right away. */
   requestPass(): void
+  /** The instance's own declarative file, when it has one; panel saves are written back to it. */
+  readonly declarative?: Pick<DeclarativeWriteBack, 'write'>
 }
 
 /**
@@ -169,9 +172,19 @@ export class Settings {
     // Re-read current settings after async checks in case unrelated blocks were saved concurrently.
     const old = store.settings()
     const settings = rules.merge(old, parsed, id)
-    if (JSON.stringify(SettingsSchema.parse(settings)) === JSON.stringify(old)) {
+    const next = SettingsSchema.parse(settings)
+    if (JSON.stringify(next) === JSON.stringify(old)) {
       const delivery = await sessions.delivery(`settings:${block}`)
       return { saved: true, revision: store.blockRevision(block), policy_changed: false, restarting: false, context_delivery: delivery }
+    }
+    // A panel save is written back to this instance's own declarative file before the store commits, so a failed or
+    // conflicting write fails the whole save instead of leaving a value that a restart would revert.
+    if (origin === 'panel' && this.host.declarative) {
+      const base = block.startsWith('source:') ? ['sources', block.slice('source:'.length)] : [block]
+      const source = block.startsWith('source:') ? block.slice('source:'.length) : undefined
+      const before = source === undefined ? old[block as 'policy' | 'eval' | 'executor'] : old.sources[source]
+      const after = source === undefined ? next[block as 'policy' | 'eval' | 'executor'] : next.sources[source]
+      this.host.declarative.write(base, before, after)
     }
     const restarting = setupChanged(old, settings) || !this.host.setup.configured()
     const before = policyVersion(old), after = policyVersion(settings)
