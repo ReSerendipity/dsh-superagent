@@ -28,7 +28,7 @@ tag        upstream-base   记录取基线时的官方提交（6337fc8），一�
 |---|---|---|---|
 | **L1 平台补丁** | `src/deployment.ts`、`src/infra/environment.ts` | 中（仅这几处） | `process.platform === 'win32'` 门控，Linux 分支保持逐字节等价 |
 | **L2 新增文件** | `scripts/dsh-superagent.cmd`、`scripts/dsh-service-hook.mjs` | 无 | 纯新增，上游不会有同名文件 |
-| **L3 应用壳** | `windows-app/`（Electron） | **零** | 完全不 import 上游源码，只通过 CLI 与 HTTP API 交互 |
+| **L3 应用壳（已移除）** | `windows-app/`（Electron；2026-11-07 删除） | **零** | 当年完全不 import 上游源码，只通过 CLI 与 HTTP API 交互 |
 | **L4 契约测试 + 文档** | `tests/windows-port.spec.ts`、`WINDOWS-SETUP.md`、本文件 | 低 | 测试锁定我们依赖的行为，文档记录口径 |
 
 `scripts/dsh-superagent` 是**例外**：它是上游文件，我们做了平台门控修改（L1 级），冲突概率中，但冲突只发生在 tmux 相关函数周围。
@@ -129,7 +129,9 @@ git rev-parse upstream/main > .upstream-baseline
 
 ---
 
-## 6. 应用层为什么不会和上游冲突
+## 6. 应用层为什么不会和上游冲突（外壳已移除，历史记录）
+
+> 2026-11-07：`windows-app/` 已从仓库删除，本节只说明当年的隔离方式，不再是现有部件。
 
 `windows-app/` 只做两件事：
 
@@ -144,7 +146,7 @@ git rev-parse upstream/main > .upstream-baseline
 
 - 官方仓库**没有** Windows 支持；我们是唯一实现，因此未来官方若自带 Windows 分支，应评估是否整体切回官方实现（见 §5 冲突预案最后一条）。
 - 本适配版独立托管在 `origin`（`ReSerendipity/dsh-superagent`）；Check-mj 的移植已降为 `reference`，不再作为上游跟随。
-- `windows-app/` 的打包产物（Electron 二进制、`user-data/`、`lib/`、`node_modules/`）不入库，只入库源码与构建脚本。
+- `windows-app/`（已移除）当年也只入库源码与构建脚本，打包产物（Electron 二进制、`user-data/`、`lib/`、`node_modules/`）不入库。
 
 ---
 
@@ -172,7 +174,7 @@ git rev-parse upstream/main > .upstream-baseline
 	insteadOf = https://github.com/
 ```
 
-worker 的 `git fetch https://github.com/owner/repo` 因此改走 SSH。**桌面应用会自动判断**：若 `~/.ssh/config` 中已存在 `Host github.com` 路由，就为后端设置 `SUPERAGENT_GIT_SSH=1`（日志有 `worker git transport: SSH`），否则保持 HTTPS 默认。不靠网络探测，跟随操作者已经做出的路由选择。
+worker 的 `git fetch https://github.com/owner/repo` 因此改走 SSH。**手动做法**：若要后端走 SSH，在实例的 overlay 或启动环境里设置 `SUPERAGENT_GIT_SSH=1`（日志有 `worker git transport: SSH`），否则保持 HTTPS 默认。原先「桌面应用自动判断 `~/.ssh/config` 里有无 `Host github.com` 路由」的探测随外壳于 2026-11-07 移除，不再存在。
 
 配套（一次性、在操作者侧）：
 - 生成密钥：`ssh-keygen -t ed25519 -N "" -f %USERPROFILE%\.ssh\id_ed25519`
@@ -181,7 +183,7 @@ worker 的 `git fetch https://github.com/owner/repo` 因此改走 SSH。**桌面
 
 ### 8.3 系统代理透传
 
-Windows 的系统代理在注册表 `HKCU\...\Internet Settings` 里，而 **git/libcurl 与 `gh` 都不读它**——这正是"浏览器能打开 GitHub，但 `git push`/`git fetch` 超时"的原因。桌面应用在启动时读取 `ProxyEnable`/`ProxyServer`，为该后端进程设置 `HTTPS_PROXY`/`HTTP_PROXY`/`NO_PROXY`（日志有 `system proxy: … (HTTPS_PROXY passed to the backend)`），使 git、gh、node 与浏览器走同一条路。
+Windows 的系统代理在注册表 `HKCU\...\Internet Settings` 里，而 **git/libcurl 与 `gh` 都不读它**——这正是"浏览器能打开 GitHub，但 `git push`/`git fetch` 超时"的原因。**手动做法**：从注册表读出 `ProxyEnable`/`ProxyServer`，在启动后端前设置 `HTTPS_PROXY`/`HTTP_PROXY`/`NO_PROXY`（日志有 `system proxy: …`），使 git、gh、node 与浏览器走同一条路。原先「桌面应用启动时自动读取并透传」的实现在 2026-11-07 随外壳移除，不再存在。
 
 > 注意：仓库本地若已 `git config http.proxy`，那是**开发者手动配置**，不属于产品行为；产品侧只做环境变量透传。
 

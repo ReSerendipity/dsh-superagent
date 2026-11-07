@@ -9,6 +9,10 @@ product name changed to DSH-Superagent.
 
 ## [Unreleased]
 
+### Removed — the desktop shell (`windows-app/`)
+
+The project is a DSH plugin, and the Electron shell was outside the plugin tarball's `files` allowlist. `windows-app/` (19 tracked files: `main.js`, `instances-window.js`, `instances.ps1`, `port-probe.js`, `tool-resolve.js`, `build-portable.js`, `install.ps1`, `install.cmd`, `preload.js`, the icons, the example configs and the portable launcher), the root `install.ps1` and `tests/windows-tools.spec.ts` are removed from version control; the gitignored build output (`windows-app/Superagent/`, 367.8 MB) and its `node_modules/` (380.6 MB) are deleted from disk. The three `windows-app/` rules in `.gitignore` are gone; `package.json` had no shell script to remove. The declarative settings example moved out of the shell to `schema/declarative-settings.example.json`, where `tests/config-schema.spec.ts` now reads it. Historical entries below are unchanged; the removal record and the surviving plugin-side capability (the read-only instance view) are in `docs/021` §2.5 and §8.
+
 ### Added — community health files and public-README readiness
 
 The repository is still private, and the public-README obligations (bilingual summary, real screenshots with

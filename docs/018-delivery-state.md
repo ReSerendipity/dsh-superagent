@@ -60,7 +60,7 @@
 | `pnpm typecheck` | ✅ 通过 |
 | `pnpm build` | ✅ 通过 |
 | `vitest` | ✅ **1184 passed / 48 skipped / 0 failed** |
-| 桌面应用 | ✅ `setup: null`、`runtime: ready`、`router: one Router Session` |
+| 桌面应用（已移除） | 当时的记录：✅ `setup: null`、`runtime: ready`、`router: one Router Session`；外壳已于 2026-11-07 删除 |
 | 提交与推送 | ✅ 发布时的 main 是 `79444ed`，工作区干净；之后的提交只改文档（最新 `git log -1 --oneline`） |
 
 ## 5. 与上游的关系（不变）

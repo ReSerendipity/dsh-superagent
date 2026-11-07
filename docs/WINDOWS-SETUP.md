@@ -11,14 +11,16 @@
 > 文档状态标记：
 > ✅ **本机实测**（写这份文档时实际跑过）　🔧 **源码确认**（读移植代码确认，未逐条运行）　⏳ **待定/未验证**（第 12 节汇总）
 >
+> **2026-11-07：桌面外壳已移除。** `windows-app/`（含 `main.js`、`Superagent.exe` 构建产物、`install.ps1` / `install.cmd`、`instances.ps1`、快捷方式逻辑）已从仓库删除。本文中凡涉及「桌面应用」「外壳」「`windows-app`」「`Superagent.exe`」「快捷方式」的章节（§1.2–§1.3 的第二条路、§3.6、§4.5、§8.1、§10.3、§11、§12、§13 的相应步骤）**只作历史记录，不能再执行**。当前可用路径：§3.8（插件装进官方应用）与 §7/§8.2（CLI 服务管理器）。
+>
 > **路径占位符**（本文不写死任何一台机器的目录）：
 >
 > - `<checkout>`：你把本仓库放在哪里（示例：`%USERPROFILE%\src\dsh-superagent`）。
-> - `%LOCALAPPDATA%\Programs\Superagent`：安装器的默认安装根目录；可用 `install.cmd -Root "<目录>"` 或环境变量 `SUPERAGENT_HOME` 改。
+> - `%LOCALAPPDATA%\Programs\Superagent`：已移除的桌面外壳的默认安装根（历史占位，不再产生）。
 > - `<gh.exe>` / `<git 目录>`：你的 GitHub CLI / Git 的安装位置，用 `where gh`、`where git` 查。
 > - `%USERPROFILE%`：你的用户目录；配置文件里的路径要写成 `C:/Users/<you>/...` 这种字面绝对路径。
 >
-> 权威文档：**布局与路径解析顺序**见 `<checkout>\windows-app\INSTALL.md`；**相对上游的改动清单与升级流程**见 `<checkout>\WINDOWS-DELTA.md`；对照二者的操作步骤才是本手册。
+> 权威文档：**相对上游的改动清单与升级流程**见 [`docs/WINDOWS-DELTA.md`](WINDOWS-DELTA.md)；本手册是操作层摘要。
 
 ---
 
@@ -26,7 +28,7 @@
 
 1. [这是什么，以及 Windows 上它是怎么构成的](#1-这是什么以及-windows-上它是怎么构成的)
 2. [Windows 前置条件](#2-windows-前置条件)
-3. [一次性装配：插件、DSH CLI、桌面应用](#3-一次性装配插件dsh-cli桌面应用)
+3. [一次性装配：插件与 DSH CLI](#3-一次性装配插件与-dsh-cli)
 4. [机器配置：profile 的 cordis.patch.yml](#4-机器配置profile-的-cordispatchyml)
 5. [模型 provider](#5-模型-provider)
 6. [GitHub 账户与仓库配置（Mode A 要一个，Mode B 要两个）](#6-github-账户与仓库配置mode-a-要一个mode-b-要两个)
@@ -93,7 +95,7 @@ dsh-superagent 是 **一个 GitHub 仓库的常驻编码智能体**，作为 Dee
 
 ### 1.3 三条运行路径（用途不同，别混用）
 
-| | **官方应用内插件**（最省事，见 3.8） | **自带桌面应用**（要独立诊断面） | **CLI 服务管理器**（排障 / 无人值守） |
+| | **官方应用内插件**（最省事，见 3.8） | **自带桌面应用**（已移除，仅历史） | **CLI 服务管理器**（排障 / 无人值守） |
 | --- | --- | --- | --- |
 | 入口 | DeepSeek Harness → 插件 → 「+ 添加插件」 | 双击桌面快捷方式 `DSH-Superagent.lnk`（或 `windows-app\启动 DSH-Superagent.cmd`） | `.\scripts\dsh-superagent.cmd start` |
 | 额外要装的东西 | 无（复用你已在用的应用） | 368 MB 外壳 + Node + 全局 `@deepseek-ai/dsh` | 同左，但不需要外壳 |
@@ -103,9 +105,9 @@ dsh-superagent 是 **一个 GitHub 仓库的常驻编码智能体**，作为 Dee
 | 关闭方式 | 退出应用（菜单「应用 → 退出」；关窗口会缩进托盘，不算退出） | 关窗口 / 文件→退出 | `.\scripts\dsh-superagent.cmd stop` |
 | 状态 | 侧栏「DSH-Superagent」页 + 插件页组件状态 | 窗口内可见 + `app.log` | `status` 的退出码 0/1/2/3 |
 
-> 三条路**共用 `stateDir` 时同一时间只能跑一条**（`Lock file is already being held`）；各自用不同 `stateDir` 才能并行，但那样会出现两套工单与策略。本机现在走第一条，`superagent` profile 与自带外壳都已停住，`stateDir` 由应用侧独占。
+> 三条路**共用 `stateDir` 时同一时间只能跑一条**（`Lock file is already being held`）；各自用不同 `stateDir` 才能并行，但那样会出现两套工单与策略。本机现在走第一条；`superagent` profile 已停住，外壳已移除，`stateDir` 由应用侧独占。
 
-> **本机现状（2026-11-06）**：第二条路的外壳已退役——安装根与 `windows-app\Superagent\` 构建产物、两个快捷方式都删了（约 736 MB），源码与 `install.ps1`/`build-portable.js` 全部保留，`%APPDATA%\Superagent\` 的日志也保留（`docs/021` §2.1 的证据就在那里）。要恢复第二条路：`cd windows-app` → `node build-portable.js` → `install.cmd -Force`。§3.6 因此从"本机现状"降级为"重建步骤"。
+> **本机现状（2026-11-07）**：第二条路的外壳已整体移除——源码、构建产物、安装根、两个快捷方式与根目录 `install.ps1` 全部删除（本轮约 748 MB），`%APPDATA%\Superagent\` 的日志作为旧证据保留（`docs/021` §2.1）。第二条路**无法再从本仓库恢复**；历史留在 git 与 [`docs/016`](016-multi-instance-app.md)。
 
 ### 1.4 一次请求的流转（理解面板的前提）
 
@@ -234,7 +236,9 @@ scripts\dsh-superagent       ← Python 实现（上游同一个文件，Windows
 
 ---
 
-## 3. 一次性装配：插件、DSH CLI、桌面应用
+## 3. 一次性装配：插件与 DSH CLI
+
+> 原来的第三条装配路径是桌面外壳（§3.6），已随 `windows-app/` 于 2026-11-07 移除。
 
 > 本机这些步骤**大部分已经由移植过程完成**（见每步的状态）。下面给出完整命令，供你核对、重装或迁移到另一台机器时使用。
 > 所有命令都在**普通（非管理员）PowerShell 窗口**里、以 `<checkout>` 为当前目录执行。
@@ -303,7 +307,9 @@ Test-Path .\lib        # True
   ```
 - 以后升级插件：checkout 带着官方历史（`upstream` 指官方原型仓库），按 `WINDOWS-DELTA.md` §5 做 `git fetch upstream` → `git merge upstream/main` → `pnpm install && pnpm build` → 重启（第 8 节）。
 
-### 3.6 构建并安装桌面应用
+### 3.6 构建并安装桌面应用（已移除，历史记录）
+
+> 本节命令所依赖的 `windows-app/` 已于 2026-11-07 删除，**不能再执行**；保留仅为说明当年的构建/安装形态。
 
 源码与布局：`<checkout>\windows-app\`；**布局与路径解析顺序以 `windows-app\INSTALL.md` 为准**。`Superagent\` 构建产物 = 368 MB（Electron 44.7.0 自包含），`Superagent.exe` 246 MB。
 
@@ -521,7 +527,9 @@ gh --version                                                       # 2.48 以上
 - 改 `webserver.port`、`stateDir`、模型、权限 → **重启后端**（应用内 `Ctrl+Shift+R`，或 CLI `restart`）。
 - 改提示词体积、上下文页数等"机器上限" → 面板 **Settings → Deployment** 里改即可，**不用重启**（但 `stateDir` 除外）。
 
-### 4.5 桌面应用如何覆盖端口（重要，别被 3082 误导）
+### 4.5 桌面应用如何覆盖端口（外壳已移除，历史记录）
+
+> 下面的 overlay 写入逻辑在外壳的 `main.js` 里，已随 `windows-app/` 删除。当前用 CLI/官方应用时，端口直接由 profile 的 `webserver.port` 决定。
 
 桌面应用**不使用** 3082。它每次启动前在自己的 userData 目录写一份 overlay：
 
@@ -975,7 +983,9 @@ Invoke-RestMethod "$api/state" -Headers $h | ConvertTo-Json -Depth 6
 
 ## 8. 启动 / 停止 / 状态
 
-### 8.1 日常：桌面应用
+### 8.1 日常：桌面应用（已移除，历史记录）
+
+> 外壳与快捷方式已于 2026-11-07 删除，本节步骤不可执行；日常改用 §8.2 的 CLI 服务管理器，或在官方应用里使用插件。
 
 | 操作 | 怎么做 |
 | --- | --- |
@@ -1271,7 +1281,9 @@ title: 首单只读验证（勿改文件）
 | **Mode A：文件已进 `done\` 但没有 `<文件>.reply.md`** | 归档移动就是读取位点，**移动发生 ≠ 工单成立**。这条链断在 Eval，不在 Source。查该 thread 的 decision：`sqlite3` 只读打开 `<stateDir>\orchestrator.sqlite`，按 `trigger.value` 里的 `threads[].id` 找 `decision.threadKey = inbox:<threadId>`，看最新一条的 `kind`：`unavailable` + `reason.code = timeout` ＝ **模型额度/供应商问题**（同时 `health.evals` 会报 `Eval(s) unavailable in the last hour`，`status` 退出码 2，**重启不解决**）；`ignore` + `reason.code = said` ＝ 研判认为这个线程已经答过（同一批任务重投、或已有别的工单覆盖），**不会再建工单**。两种都不是"文件丢了"，也不要靠重投同名文件补救——内容或 mtime 变了才算新事件 |
 | **Mode A：回信只有 acknowledgement、迟迟没有 reply 段** | 工单已经成立并在跑（`load.running` ≥ 1）。若最终报 `The prepare command failed`，按上面 prepare 各行处理；额度类失败会停在 `failed`，面板 **Retry** 会在同 Session、同目录、同分支起新 Assignment |
 
-### 10.3 应用 / 端口 / 环境类
+### 10.3 应用 / 端口 / 环境类（外壳已移除，本表为历史）
+
+> 下表针对已删除的桌面外壳；与插件/CLI 无关，保留作历史记录。
 
 | 症状 | 原因与处理 |
 | --- | --- |
@@ -1311,7 +1323,7 @@ title: 首单只读验证（勿改文件）
 
 ## 11. Windows 移植与上游的差异
 
-> 这是**操作者视角**的摘要。完整的逐处清单、冲突处理预案与升级判定标准以 `<checkout>\WINDOWS-DELTA.md` 为准；应用安装布局与路径解析顺序以 `<checkout>\windows-app\INSTALL.md` 为准。两份文档与本节冲突时，以它们为准。
+> 这是**操作者视角**的摘要。完整的逐处清单、冲突处理预案与升级判定标准以 [`docs/WINDOWS-DELTA.md`](WINDOWS-DELTA.md) 为准。表中与桌面外壳有关的行（如 `Superagent.exe`、快捷方式）是 2026-11-07 移除前的历史记录。
 > 仓库状态（可引用）：`origin` = `ReSerendipity/dsh-superagent`（本适配版唯一推送目标）、`upstream` = 官方原型仓库、`reference` = Check-mj 的 Windows 移植（起步来源，已不再是上游）；具体提交以 `git remote -v` 与 `git log -1` 为准，三处来源的分工见 `NOTICE`。`WINDOWS-DELTA.md` 的 §3.4 记录 E2E 才暴露的两处缺陷、§3.5 记录 batch 包装器参数传递；契约测试 `tests/windows-port.spec.ts` 2 条全绿（batch shim + PATH 剥离 + `.cmd` 包装器精确传参）。
 
 | # | 上游（POSIX） | Windows 移植后的行为 | 状态 |
@@ -1337,6 +1349,8 @@ title: 首单只读验证（勿改文件）
 ---
 
 ## 12. 验证状态与开放问题
+
+> 本节记录的大部分是桌面外壳的构建/安装/运行验收；外壳已于 2026-11-07 移除，这些记录**只能当历史，不能当现在可复跑的证据**。插件侧证据以 `docs/021` 为准。
 
 > 这一节是**诚实清单**：哪些是本次移植在本机实测过的、哪些只是源码/设计确认、哪些还没人跑过。凡与正文冲突，以这里为准。
 
@@ -1399,23 +1413,25 @@ title: 首单只读验证（勿改文件）
 
 ---
 
-## 13. 附录：路径、命令、升级与回滚
+## 13. 附录：路径、命令、升级与回滚（外壳相关条目为历史）
 
 ### 13.1 路径速查
+
+> 标「已移除」的行是桌面外壳的历史路径，仅用于解释旧日志/旧安装；标「值守」的行仍由插件脚本使用。
 
 | 名称 | 路径 |
 | --- | --- |
 | 本 checkout（源码 / 插件） | `<checkout>`（独立历史，0.3.0 为起点；与上游的差量与升级流程见 `WINDOWS-DELTA.md`，基线 SHA 在 `.upstream-baseline`） |
-| 桌面应用源码 | `<checkout>\windows-app\`（`main.js`、`build-portable.js`、`install.ps1`、`install.cmd`、`README.md`、`INSTALL.md`、`Superagent\` 构建产物、`verification\`） |
-| 安装根目录（默认） | `%LOCALAPPDATA%\Programs\Superagent`（`install.cmd -Root` 或 `SUPERAGENT_HOME` 可改；本机 0.2.1 实装 **368 MB**，与构建产物同尺寸） |
-| 已安装的 exe | `<安装根目录>\Superagent.exe`（Electron 文件直接铺在安装根下，**没有** `<安装根目录>\Superagent\` 这一层——那一层只存在于 checkout 里的构建产物） |
-| 自包含工具（可选） | `<安装根目录>\tools\git\cmd`、`tools\gh\bin`（**本机没有放，安装器也不产出**；放进去才优先于 PATH。旧文档写"本机已放，≈133 MB"是另一台机器的状态） |
-| 安装记录 | `<安装根目录>\config\paths.json`（记录 `<checkout>`；**无 BOM**；不复制插件源码） |
-| 桌面 / 开始菜单快捷方式 | `%USERPROFILE%\Desktop\DSH-Superagent.lnk`；`%APPDATA%\Microsoft\Windows\Start Menu\Programs\DSH-Superagent\DSH-Superagent.lnk`（**两项都带 `DSH-` 前缀，开始菜单还多一层同名子目录**；2026-11-06 本机读回一致） |
-| 便携启动器（回退） | `<checkout>\windows-app\启动 DSH-Superagent.cmd`（**在 checkout 里，不会被复制进安装根目录**） |
-| 应用用户数据（默认） | `%APPDATA%\Superagent\`：本轮实测存在 `app.log`、`backend.log`、`runtime.patch.yml`、`watchdog\`；`window-state.json` 按设计在关闭时写，本轮应用还开着所以**没有这个文件**（旧记录的窗口状态数值属于那台机器） |
-| 值守日志与状态 | `%APPDATA%\Superagent\watchdog\`（`watchdog.log`、`alerts.log`、`last-state.json`；见 8.6） |
-| 应用用户数据（回退） | `<exe 所在目录>\user-data\` → `%TEMP%\superagent-user-data` |
+| 桌面应用源码（已移除） | 原 `<checkout>\windows-app\`（2026-11-07 删除；历史见 git 与 `docs/016`） |
+| 安装根目录（默认，已移除） | `%LOCALAPPDATA%\Programs\Superagent`（历史；`install.cmd -Root` / `SUPERAGENT_HOME` 已不存在） |
+| 已安装的 exe（已移除） | 原 `<安装根目录>\Superagent.exe`（历史） |
+| 自包含工具（可选，已移除） | 原 `<安装根目录>\tools\git\cmd`、`tools\gh\bin`（历史；当前直接用 PATH 上的 git/gh） |
+| 安装记录（已移除） | 原 `<安装根目录>\config\paths.json`（历史） |
+| 桌面 / 开始菜单快捷方式（已移除） | 原 `%USERPROFILE%\Desktop\DSH-Superagent.lnk` 与开始菜单同名项（历史；2026-11-06 读回一致） |
+| 便携启动器（已移除） | 原 `<checkout>\windows-app\启动 DSH-Superagent.cmd`（历史） |
+| 应用用户数据（外壳已移除） | `%APPDATA%\Superagent\`：外壳的 `app.log`、`backend.log`、`runtime.patch.yml` 为历史证据；`watchdog\` 仍见下一行 |
+| 值守日志与状态（值守） | `%APPDATA%\Superagent\watchdog\`（`watchdog.log`、`alerts.log`、`last-state.json`；见 8.6） |
+| 应用用户数据（回退，已移除） | 原 `<exe 所在目录>\user-data\` → `%TEMP%\superagent-user-data`（历史） |
 | DSH home | `%USERPROFILE%\.dsh` |
 | profile | `%USERPROFILE%\.dsh\profiles\superagent` |
 | 机器配置 | `%USERPROFILE%\.dsh\profiles\superagent\cordis.patch.yml` |
@@ -1483,12 +1499,7 @@ Invoke-RestMethod 'http://127.0.0.1:3082/orchestrator/api/state' -Headers $h
 # --- 端口占用 ---
 Get-NetTCPConnection -LocalPort 3082 -ErrorAction SilentlyContinue | Select-Object LocalAddress,State,OwningProcess
 
-# --- 应用：构建 → 安装/修复（先关掉应用，避免目录被锁）---
-Set-Location "$checkout\windows-app"
-$env:ELECTRON_MIRROR = 'https://npmmirror.com/mirrors/electron/'
-& 'C:\Program Files\nodejs\npm.cmd' install --allow-scripts=electron
-& 'C:\Program Files\nodejs\node.exe' build-portable.js
-& "$checkout\windows-app\install.cmd" -Force
+# --- 应用壳构建/安装命令已随 windows-app 移除；历史见 git 与 docs/016 ---
 ```
 
 ### 13.3 升级
@@ -1513,7 +1524,7 @@ $env:ELECTRON_MIRROR = 'https://npmmirror.com/mirrors/electron/'
    - `tests/windows-port.spec.ts` 是我们的**契约测试**（垫片形式、`GH_CONFIG_DIR`、`written()` 识别等），必须全绿；其余 POSIX-only 测试在 Windows 上失败属预期（见 `WINDOWS-DELTA.md` §4）。
    - 升级后**重新生成 `worker-bin`**：删掉 `<stateDir>\worker-bin` 下的旧垫片，或让 setup 重跑（标记格式变了会触发 `foreignFile`）。
    - ⚠️ 不要动 profile 的 `cordis.patch.yml`，也不要动 `stateDir` 里的数据。
-4. 应用壳有改动时重新打包并重装：`build-portable.js` → `install.cmd -Force`（见 3.6）。
+4. 不再有应用壳打包步骤；插件升级按第 3 步 `pnpm build` 后重启即可。
 5. 重启后端（应用 Ctrl+Shift+R，或 CLI `restart`），再看 `status`。
 6. 如果有段落在面板显示 **Default updated**，逐段决定保留还是用新默认。
 
@@ -1528,10 +1539,8 @@ $env:ELECTRON_MIRROR = 'https://npmmirror.com/mirrors/electron/'
 # 2) 从 profile 里移除插件（不会删 checkout）
 & "$env:APPDATA\npm\dsh.cmd" plugin --profile superagent remove dsh-superagent
 
-# 3) 删除应用（安装器布局：删目录即卸载，注册表无条目）
-Remove-Item -Recurse -Force "$env:LOCALAPPDATA\Programs\Superagent"
-Remove-Item -Force "$env:USERPROFILE\Desktop\Superagent.lnk"
-Remove-Item -Recurse -Force "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\Superagent"
+# 3) 桌面外壳已移除，不再需要删除安装目录/快捷方式
+#    如曾在旧机器上装过外壳，可手动删：%LOCALAPPDATA%\Programs\Superagent 与两个快捷方式
 
 # 4) 可选：删数据/账号配置（确认不再需要再删）
 #   %APPDATA%\Superagent                     ← 应用日志/窗口状态
@@ -1541,15 +1550,15 @@ Remove-Item -Recurse -Force "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\
 #   %USERPROFILE%\bin\gh-agent.cmd、prepare-ticket.cmd
 ```
 
-- 安装根目录若用 `-Root` 或 `SUPERAGENT_HOME` 改过，删那个目录。
+- 如曾装过外壳：安装根若用 `-Root` 或 `SUPERAGENT_HOME` 改过，删那个目录（历史条目）。
 - `plugin remove` 的具体子命令名以 `dsh plugin --help` 为准（本手册未在 Windows 上实测该步）。
 - 卸载前先 `stop`，并确认没有 node 进程还在使用 `stateDir`。
 - 回滚代码：`git checkout <旧提交>` 后按 13.3 重建 + 重装；数据库需用升级前的备份。
 
-### 13.5 参考
+### 13.5 参考（外壳文档已删除）
 
 - 本适配版的**权威差量清单与升级流程**：`<checkout>\WINDOWS-DELTA.md`（含 §3.4 E2E 暴露的两处缺陷、§3.5 batch 包装器参数传递）
-- **应用布局与路径解析顺序**：`<checkout>\windows-app\INSTALL.md`；应用本身：`<checkout>\windows-app\README.md`
+- **应用布局与路径解析**：外壳已移除，历史见 `docs/016`。
 - 本适配版的远程仓库（可引用）：`origin` = <https://github.com/ReSerendipity/dsh-superagent>；`upstream` = <https://github.com/deepseek-ai/dsh-superagent-prototype>；`reference` = <https://github.com/Check-mj/dsh-superagent-windows>（Windows 层的起步来源）
 - 契约测试：`tests/windows-port.spec.ts`（batch shim + PATH 剥离 + `.cmd` 包装器精确传参，2 条）
 - 文档基线：`README.md`、`SETUP.md`、`docs/000`–`docs/008`（本 checkout 内）
@@ -1558,10 +1567,10 @@ Remove-Item -Recurse -Force "$env:APPDATA\Microsoft\Windows\Start Menu\Programs\
 
 ---
 
-> 本文件由 Windows 移植过程维护。仓库继承上游历史（本适配版独立维护，见 `NOTICE`）：移植改动集中在 `src/deployment.ts`（`stateDir` 校验、账号探测的 PATH/`GH_CONFIG_DIR` 注入）、`src/infra/environment.ts`（`.cmd` 命令 shim、`GH_CONFIG_DIR=<stateDir>\gh-config`、git 配置）、`src/app/setup.ts`（Windows 环境应用）、`scripts/dsh-superagent`（Windows 进程管理分支），以及新增的 `scripts/dsh-superagent.cmd`、`scripts/dsh-service-hook.mjs`、`windows-app\`（Electron 壳 + 安装器）、`tests/windows-port.spec.ts`。其余行为与上游一致。
-> 权威文档：差量清单与升级流程 `<checkout>\WINDOWS-DELTA.md`；应用布局与路径解析 `<checkout>\windows-app\INSTALL.md`；本文件是操作手册，第 11 节是摘要、第 12 节是验证状态。
+> 本文件由 Windows 移植过程维护。仓库继承上游历史（本适配版独立维护，见 `NOTICE`）：移植改动集中在 `src/deployment.ts`（`stateDir` 校验、账号探测的 PATH/`GH_CONFIG_DIR` 注入）、`src/infra/environment.ts`（`.cmd` 命令 shim、`GH_CONFIG_DIR=<stateDir>\gh-config`、git 配置）、`src/app/setup.ts`（Windows 环境应用）、`scripts/dsh-superagent`（Windows 进程管理分支），以及新增的 `scripts/dsh-superagent.cmd`、`scripts/dsh-service-hook.mjs`、`windows-app\`（Electron 壳 + 安装器，2026-11-07 已移除）、`tests/windows-port.spec.ts`。其余行为与上游一致。
+> 权威文档：差量清单与升级流程 [`docs/WINDOWS-DELTA.md`](WINDOWS-DELTA.md)；本文件是操作手册，第 11 节是摘要、第 12 节是验证状态。
 
-### 应用打开后窗口是黑的（后端正常）
+### 应用打开后窗口是黑的（后端正常）——外壳已移除，历史问答
 
 现象：标题栏正常、后端日志有 `[ready] backend URL`，但界面一片空白。原因是应用 userData 里的界面缓存损坏
 （强制结束进程后偶发），与业务代码无关。

@@ -37,7 +37,7 @@
    - id: dsh-superagent
      config:
        stateDir: C:/Users/<you>/.dsh/state/team-b
-       configPath: C:/Users/<you>/AppData/Local/Programs/Superagent/config/team-b.settings.json
+       configPath: C:/Users/<you>/dsh-superagent/team-b.settings.json
    ```
 
 3. **跑起来**：
@@ -54,7 +54,7 @@
 
 | 实例 | stateDir | 端口 | 结果 |
 |---|---|---|---|
-| A（桌面应用） | `.../state/superagent` | 应用自动分配 | `setup: null`、`runtime: ready` |
+| A（桌面外壳，已移除） | `.../state/superagent` | 应用自动分配 | `setup: null`、`runtime: ready` |
 | B（命令行） | `.../state/superagent-b` | 3083 | `setup: null`、`runtime: ready`，账号解析为 `Check-mj` |
 
 - 两者各自持有独立的 `orchestrator.sqlite`、`worker-gitconfig`、`gh-config`、`.lock`
@@ -67,7 +67,7 @@
 
 ```powershell
 set "GH_CONFIG_DIR=%USERPROFILE%\.dsh\state\<instance>\gh-config"
-& "$env:LOCALAPPDATA\Programs\Superagent	ools\ghin\gh.exe" auth login
+gh auth login
 ```
 
 如果同一账号的多个实例共用凭据（只读场景常见），把已有实例的 `gh-config\{config.yml,hosts.yml}` 复制过去即可（本轮就是这样验证的）。
@@ -76,21 +76,20 @@ set "GH_CONFIG_DIR=%USERPROFILE%\.dsh\state\<instance>\gh-config"
 
 ## 5. 尚未做（后续）
 
-1. **桌面应用的多实例管理**：现在第二个实例要手工起（命令行）。应用侧应提供「实例列表 / 新建 / 启停 / 打开窗口」，每个实例一条记录（profile、stateDir、端口、配置路径）。
+1. **桌面应用的多实例管理（原由外壳承担，外壳已移除）**：原来的「实例列表 / 新建 / 启停 / 打开窗口」由桌面外壳的实例窗口与 `instances.ps1` 提供，随 `windows-app/` 于 2026-11-07 移除。当前做法是命令行起第二实例（§3）；跨实例只读总览仍可用本节第 2 条的聚合器。
 2. **实例级 Watchdog 的统一视图** —— **已做（2026-11-07）**：新增只读聚合器 `src/app/instances-view.ts`（独立入口
-   `lib/instances-view.js --instances-status [--json]`，不属于任何单实例）。数据只来自 `<安装根>/config/instances.json`、
+   `lib/instances-view.js --instances-status [--json]`，不属于任何单实例）。数据只来自实例注册表 `config/instances.json`（其所在目录由 `--install-root` / `SUPERAGENT_INSTALL_ROOT` 指定）、
    各 `<stateDir>/instance-status.json`（Runtime 每 10 s 发布：内容变化才以临时文件 + rename 原子重写，未变化只
    `utimesSync` 刷新 mtime 作为心跳；`schema: 1` 版本化，读者以 mtime 判活）与 `<stateDir>.lock` 的 stat 加 pid 存活
    检查；不读日志、不打开实例 sqlite、不抢锁、不启停实例；仅当 status 缺失时，才对记录里的 `port` 做一次只读
    `GET state` 回退。产出 `InstanceReport[]`（健康/负载/暂停/工单计数/锁与心跳年龄），可直接供跨实例健康汇总与实例
    管理 UI 复用；各实例自己的 Watchdog 决策逻辑未改动。单测 `tests/instances-view.spec.ts`；两个探针实例（一活一死）
    聚合前后 `.lock` mtime、sqlite-wal mtime、目录文件清单与 PID 集合均不变，证据见 `docs/021` §8。
-3. **端口冲突** —— **已做（2026-11-07）**：应用启动时先探测钉住的端口（实例记录 `port` 或 `SUPERAGENT_PORT`），
-   被占则把 overlay 写成 `0`（系统分配）并在日志/启动页说明。**刻意不回一个「刚探到的空闲号」**：
-   探针要 bind→close 才能确认空闲，那中间留着一个被抢的窗口；写 0 让内核在后端 bind 的瞬间挑，
-   竞态就没了。判定与探测拆在 `windows-app/port-probe.js`（纯 `net`，无 Electron 依赖），
-   单测 `node --test windows-app/port-probe.test.js` 6 例；`main.js` 的 `resolveOverlayPort()` 只负责
-   把结果写进 overlay 与 splash 提示。
+3. **端口冲突** —— **原实现随外壳移除（2026-11-07）**：桌面外壳启动时会先探测钉住的端口（实例记录 `port`
+   或 `SUPERAGENT_PORT`），被占则把 overlay 写成 `0`（系统分配）并在日志/启动页说明；判定与探测在
+   `windows-app/port-probe.js`，`main.js` 的 `resolveOverlayPort()` 负责写 overlay。这些文件已随 `windows-app/`
+   删除，**该自动探测能力不再存在，原来的单测与证据也不再可复跑**。当前做法：在每个实例的 overlay 里直接写
+   不同的 `webserver.port`；不想手工分配就写 `0`，让内核在 bind 时挑端口（实际端口见 DSH 启动日志）。
 4. **workspace 列表跨实例串台** —— **已做（2026-11-07）**：`workspaceRegistry` 与 Session 列表原来都读 DSH 共享的
    `<DSH_HOME>/storages/workspace.json` 与 `<DSH_HOME>/sessions`，所以第二个实例的侧栏会列出别的实例建的
    workspace。现在根按实例解析，规则只有一处：`src/app/instance-roots.ts` 的 `instanceRoots`。

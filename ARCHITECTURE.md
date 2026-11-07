@@ -30,7 +30,7 @@ src/infra ──→ src/core ←──┐          上游（不依赖任何本�
 | 提示词资产 | `prompts/` | 内置段落、`team/`（团队三段默认）、`presets/`（风格预设样式层） | 是 |
 | 运维 skill | `skills/` | 给智能体读的 SKILL.md | 是 |
 | 构建产物 | `lib/` | tsdown 输出；**故意入库**，让 git 安装无需构建 | 是（例外，见 §5） |
-| 历史外壳 | `windows-app/` | 便携 Electron 外壳（非当前推荐路线） | 是 |
+| 历史外壳（已移除） | `windows-app/` | 便携 Electron 外壳，2026-11-07 从仓库删除；历史见 git 与 `CHANGELOG` | 否（已不存在） |
 | 命令行工具 | `scripts/` | Python 服务管理器、`.cmd` 垫片、guard/watchdog PowerShell、发布闸门 `release-check.ps1`、`pack-plugin.mjs`、`a9-check.js` | 是 |
 
 一处**已知的反向边**：`src/infra/` 有文件导入 `src/sources/host.ts`，所以 infra 不是严格最底层。改 `sources/host.ts` 的接口时必须同时核对 `infra/`。
@@ -61,7 +61,7 @@ src/infra ──→ src/core ←──┐          上游（不依赖任何本�
 - 不承载：密钥与 token（只走环境变量与 `gh` 凭据目录）、`local/` 与 `AGENTS.md`（仅本地）、构建产物以外的生成物（`dist/`、`__pycache__/`）。
 - `lib/` 入库是**有意例外**：git 安装路线要求产物随仓库走，否则装机即失败。
 - Mode B（第二 GitHub 账号的团队语义）搁置；社区 Source 依赖的 `inject: ['orchestrator']` 未接（原因见 `docs/024-community-sources.md`）。
-- 与相邻仓分工：`superagent-demo` 是 Mode A 首单验证的目标仓库，不含插件代码；`windows-app/` 是历史外壳，与插件运行期无关。
+- 与相邻仓分工：`superagent-demo` 是 Mode A 首单验证的目标仓库，不含插件代码；`windows-app/` 是已移除的历史外壳，与插件运行期无关。
 
 ## 6. 变更影响面
 

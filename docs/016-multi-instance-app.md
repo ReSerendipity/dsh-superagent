@@ -1,111 +1,38 @@
-# 016 桌面应用的多实例管理
+# 016 多实例桌面应用（外壳已移除）
 
-> 依据：官方《Super-agent 设计探索》§8.3——一个上下文边界一个实例。`docs/015` 说明了多实例在服务侧怎么跑；本文说明**桌面应用**怎么承载它。
+> **2026-11-07：`windows-app/`、根目录 `install.ps1` 与 `tests/windows-tools.spec.ts` 已从仓库移除。**
+> 本文只保留为历史记录：它说明当年的桌面外壳做过什么、为什么移除、现在用什么替代。
+> 文中出现的 `Superagent.exe`、`instances.ps1`、安装根目录与 Release zip 均**不再是现有部件**，相关命令不可再执行。
 
-## 1. 目标
+## 1. 当年的能力
 
-让"多实例"从命令行操作变成**应用内可用**的能力：每个上下文边界一个窗口，互不共享状态、策略、凭据与 Watchdog，切换时不需要记命令行参数。
+- **一个上下文边界一个窗口**：`Superagent.exe --instance <name>`，每个实例有自己的 `stateDir`、端口与 `gh-config` 凭据目录。
+- **实例记录**：`<安装根>\config\instances.json`，每行记录 name / label / stateDir / port / `ghConfigFrom`。
+- **应用内实例管理窗口**：菜单「文件 → 实例…」；命令行等价物 `Superagent.exe --list-instances`（打印 JSON 后退出）与 `--manage`。
+- **安装器**：根目录 `install.ps1` 从 GitHub Release 下载 zip，装到 `%LOCALAPPDATA%\Programs\Superagent`；`build-portable.js` 负责打包。
+- **端口探测**：启动时探测钉住的端口，被占则把 overlay 写成 `0`（系统分配），实现拆在 `port-probe.js` 与 `main.js` 的 `resolveOverlayPort()`。
 
-## 2. 机制
+## 2. 为什么移除
 
-应用启动时解析 `--instance <name>`（或环境变量 `SUPERAGENT_INSTANCE`），从 `<安装根目录>\config\instances.json` 读取该实例的记录：
+本项目定位是 **DSH 插件**，不是桌面应用。`windows-app/` 从未进入插件 tarball 的 `files` 白名单；官方自己正在做桌面端；外壳提供的多实例能力与插件侧的命令行多实例重叠。因此整目录连同构建产物、安装器与专属测试一并移除，历史留在 git 与 `CHANGELOG`。
 
-```json
-{
-  "instances": [
-    { "name": "default", "label": "Main",   "profile": "superagent", "stateDir": "C:/Users/<you>/.dsh/state/superagent", "port": 0 },
-    { "name": "team-b",  "label": "Team B", "profile": "superagent", "stateDir": "C:/Users/<you>/.dsh/state/team-b",  "port": 0 }
-  ]
-}
-```
+## 3. 现在的替代
 
-记录里的三个字段分别决定：
+| 原外壳能力 | 现在怎么做 |
+|---|---|
+| 起第二实例 | 命令行第二 profile + overlay，见 `docs/015` §3 |
+| 实例列表 / 跨实例健康汇总 | 插件侧只读聚合器 `lib/instances-view.js --instances-status [--json] --install-root <dir>`，见 `docs/015` §5 第 2 条 |
+| 端口冲突 | 在每个实例的 overlay 里写不同的 `webserver.port`；不手工分配就写 `0` 让内核挑 |
+| 凭据种子（`ghConfigFrom`） | 手动复制 `<stateDir>\gh-config\{config.yml,hosts.yml}`，见 `docs/015` §3 |
+| 双击启动 / 安装包 | 不再提供；按 `README.md` 的插件安装路线走 |
 
-| 字段 | 作用 | 说明 |
-|---|---|---|
-| `profile` | 启动哪个 DSH profile | 默认 `superagent`；不同实例可用不同 profile |
-| `stateDir` | 该实例自己的状态目录 | 数据库、锁、worker 垫片、git 配置、`gh-config` 全部在它下面 |
-| `port` | 面板端口 | `0` = 系统分配（推荐），避免手动撞端口 |
+## 4. 移除后的证据口径
 
-**不带 `--instance` 时行为与之前完全一致**（用 profile 自己的 stateDir 与端口），所以这是纯增量能力。
+- 原先针对外壳的验证（`docs/021` §3 第 3、5 条、`docs/015` §5 第 3 条的端口探测、`docs/022` 的 D 组验收）**验证对象已消失**，那些记录只能当历史，不能当作「现在已验证」。
+- 只读聚合数据层（`docs/021` §7）是插件侧能力，读的是 `--install-root` 下的 `config/instances.json`，**仍然有效**。
 
-## 3. 管理命令
+## 5. 历史遗留项：workspace 列表跨实例（原 §8 第 4 条，已处理）
 
-`windows-app\instances.ps1`（安装后也可从安装目录调用）：
+原记录：workspace 列表存在 `~/.dsh` 而非 `stateDir`，侧栏会看到别的实例创建的 workspace。
 
-```powershell
-# 列出实例
-windows-app\instances.ps1 -Action list
-
-# 新增一个边界（例如另一个团队）
-windows-app\instances.ps1 -Action add -Name team-b -Label "Team B" -StateDir "C:\Users\me\.dsh\state\team-b"
-
-# 在桌面上生成这个实例的快捷方式（双击即开该窗口）
-windows-app\instances.ps1 -Action shortcut -Name team-b
-
-# 直接启动
-windows-app\instances.ps1 -Action start -Name team-b
-
-# 移除记录（不删状态目录）
-windows-app\instances.ps1 -Action remove -Name team-b
-```
-
-`-Root` 可指定安装根目录，默认 `%LOCALAPPDATA%\Programs\Superagent`。
-
-## 4. 实测（本轮）
-
-1. 用 `instances.ps1 -Action add` 注册 `default` 与 `team-b` 两条记录。
-2. 以 `Superagent.exe --no-sandbox --disable-gpu --instance team-b` 启动。
-3. 启动日志：`[instance] team-b | profile=superagent | stateDir=C:/Users/<you>/.dsh/state/superagent-b | port=0`
-4. `GET /orchestrator/api/state`：`setup: null`、`runtime: ready`、`stateDir = .../state/superagent-b`
-
-即：同一个应用可同时开两个窗口，各跑一个上下文边界，状态与凭据目录互不相干。
-
-## 5. 新实例的第一次启动
-
-新实例的 `<stateDir>/gh-config` 是空的，首次 setup 会以 `agentCliSignedOut` 失败——这是 §8.4 凭据边界**正确工作**的表现。两种解决方式：
-
-**（推荐）在实例记录里显式声明复用：**
-
-```json
-{ "name": "team-b", "label": "Team B", "stateDir": "C:/Users/<you>/.dsh/state/team-b", "ghConfigFrom": "default" }
-```
-
-应用在启动后端之前执行一次**有条件的**复制：仅当本实例的 `gh-config` 还没有 `hosts.yml`（即尚未登录）时，从 `ghConfigFrom` 指明的实例复制 `config.yml` 与 `hosts.yml`，并写一行日志。凭据目录**仍然是每实例一份**，跨边界不共享运行期状态；这是"同账号多边界"的便利，不是默认行为，也不需要手工操作。
-
-**（或）手工登录该实例：**
-
-```powershell
-set "GH_CONFIG_DIR=%USERPROFILE%\.dsh\state\<instance>\gh-config"
-& "$env:LOCALAPPDATA\Programs\Superagent	ools\ghin\gh.exe" auth login
-```
-
-实测（本轮）：删掉 `team-b` 的 `gh-config` 后加 `"ghConfigFrom": "default"` 启动，日志出现
-`[instance] seeded gh credentials for team-b from default`，随后 `setup: null`、`runtime: ready`、`stateDir=.../superagent-b`。
-
-## 6. 顺带修掉的一个安装器缺陷
-
-`install.ps1` 之前在**应用运行中**执行会卡死：robocopy 对锁定文件默认无限重试。现在：
-
-- 检测到 `Superagent` 进程就直接拒绝并提示"关闭窗口后重跑"（退出码 2）
-- robocopy 改为 `/R:2 /W:2`（最多重试 2 次）
-
-## 7. 应用内实例管理窗口
-
-**文件 → 实例…** 打开一个管理窗口，列出 `<安装>\config\instances.json` 里的每个实例（标签、名称、状态目录），每行一个「打开」按钮：点击即用同一可执行文件 `--instance <name>` 启动该边界的窗口。
-
-命令行等价物（便于脚本与验证）：
-
-```powershell
-Superagent.exe --list-instances   # 打印实例记录（JSON）后退出，不开窗口
-Superagent.exe --manage           # 直接打开管理窗口
-```
-
-实测：`--list-instances` 打印出两条记录（含 `ghConfigFrom`）；`--manage` 启动后日志出现 `[instances] window ready: Superagent 实例`，窗口枚举也确认该窗口可见。管理窗口的按钮点击见 §8 第 3 条的真实鼠标实测补记。
-
-## 8. 尚未做
-
-1. 实例级总览（跨实例健康/Watchdog 汇总）：需要实例之外的观察者
-2. 端口分配：应用启动时会先探测钉住的端口（实例记录 `port` 或 `SUPERAGENT_PORT`），被占则把 overlay 写成 `0`（系统分配）并在日志/启动页说明——见 `docs/015` §5 第 3 条与 `windows-app/port-probe.js`（6 例单测）。**仍缺**的是多实例同时在跑时把"谁占了谁的端口"做成显式视图，目前只有单次启动时的探测与回退
-3. 管理窗口的真实鼠标验证（2026-11-07 补记）：`Superagent.exe --no-sandbox --force-renderer-accessibility --manage` 打开管理窗口，UIA 树读到完整页面——标题「Superagent 实例 · 一个上下文边界一个窗口」、一行 `Main` / `default`、状态目录 `C:/Users/Doro/AppData/Local/Doubao/User Data/Default/.doubao/agent_mode/workspace/.sessions/38451821795853314/agents/m_0cw38Ay1iWk/scan/dsh-instance-test`、一个「打开」按钮；与 `--list-instances` 的 JSON 逐项一致，唯一差异是 JSON 的 `port: 0` 没有在窗口里渲染。用真实鼠标点了表格行（`element 13`）与标题（`element 10`）两个只读区域：点后按钮文字仍为「打开」，`config/instances.json` 的 mtime（`2026-11-07T16:15:31`）与 sha256 未变，没有新增 `Superagent.exe` 实例进程，`app.log` 也没有 `[instances] opened instance`。**窗口里唯一的按钮是「打开」，它 `spawn` 一个新的 `--instance default` 进程（真实状态改变），按边界未点，留给业主在场时验。** 另：本机经 RayLink 远程会话，DWM 与 `CopyFromScreen` 对该窗口内容恒为全黑，故本次以 UIA 树 + 文件/进程/日志证据代替像素证据；窗口本身已正常加载（`[instances] window ready: Superagent 实例`）
-4. DSH **workspace 列表是跨实例共享的**（存在 `~/.dsh` 而非 `stateDir`），所以侧栏会看到别的实例创建的 workspace；这不影响状态隔离，但界面观感需要后续收敛
+2026-11-07 已收敛：workspace 与 Session 根按实例解析，规则只有 `src/app/instance-roots.ts` 的 `instanceRoots` 一处。默认实例继续读 `<DSH_HOME>/storages` 与 `<DSH_HOME>/sessions`（路径逐字不变），其它 `stateDir` 各读自己的；迁移方式见 `docs/015` §5 第 4 条。

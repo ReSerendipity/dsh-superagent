@@ -16,7 +16,7 @@ https://github.com/ReSerendipity/dsh-superagent/security/advisories/new
 
 ## 适用范围
 
-本文件适用于本仓自身的代码与随仓分发的制品（`lib/` 构建产物、`windows-app/` 桌面外壳、插件打包脚本）。
+本文件适用于本仓自身的代码与随仓分发的制品（`lib/` 构建产物与插件打包脚本）。桌面外壳 `windows-app/` 已于 2026-11-07 移除，不再在范围内。
 
 两点边界需要说清：
 

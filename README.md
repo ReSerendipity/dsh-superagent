@@ -10,12 +10,12 @@
 >
 > 本仓库基于上面这个官方原型做适配，目标是让它成为**在 Windows 上可日常使用的深度适配版**：作为插件寄住官方
 > DeepSeek Harness 应用（或独立 profile）、Windows 平台层、管理面板与交付纪律，并补齐官方文章里描述、上游尚未实现的部分
-> （Watchdog 控制回路、Router 分片）。早期的便携 Electron 外壳是**历史路线**，见文末「历史路线」一节。
+> （Watchdog 控制回路、Router 分片）。早期的便携 Electron 外壳已于 2026-11-07 从仓库移除。
 > 上游代码与设计版权归 DeepSeek Harness Team；本仓库新增部分同样以 MIT 发布。与上游的差异逐条记录在
 > [WINDOWS-DELTA.md](docs/WINDOWS-DELTA.md)，上游更新可合并。
 >
 > **本仓库独立维护。** 2026-11-06 重建过历史，当前是一条独立历史（0.3.0 为起点），不再沿用任何前身的提交史；与上游的差异以 [WINDOWS-DELTA.md](docs/WINDOWS-DELTA.md) 的逐条清单为准，上游更新按该文件 §5 的方式移植。
-> `windows-app/` 与 docs/011–docs/018 的部分内容最初由 [Check-mj 的 Windows 移植](https://github.com/Check-mj/dsh-superagent-windows) 编写（同为 MIT），三处来源的分工在 [NOTICE](NOTICE) 里写明。
+> docs/011–docs/018 的部分内容与已移除的 `windows-app/` 最初由 [Check-mj 的 Windows 移植](https://github.com/Check-mj/dsh-superagent-windows) 编写（同为 MIT），三处来源的分工在 [NOTICE](NOTICE) 里写明。
 >
 > **This repository is the Windows adaptation of the official project above, not an official DeepSeek product.**
 > The upstream code and design are MIT-licensed by the DeepSeek Harness Team; the additions here are MIT as well.
@@ -89,7 +89,6 @@ dsh plugin --profile superagent add "link:<checkout>"
 一个 `stateDir` 只允许一个后端（锁保护）。
 
 **目前没有已发布的 Release**：仓库仍 private，`release:check` 的两项在线检查要等转公开并发 Release 才会绿。
-历史外壳的 `install.ps1` 一行命令现在没有可下载的 Release 资产，跑了会失败，见文末「历史路线」。
 
 面板第一个标签是**介绍**；第一次打开概览还会给一张三步卡（接来源 → 派一张单 → 看回信）。
 
@@ -122,7 +121,6 @@ Windows 上，让它能像普通软件一样安装、启动、常驻，并把设
 - **交付纪律**：回信由投递凭据重建（A-9 根治）、署名与共同作者 trailer、local 模式不声称有 PR
 - **Watchdog 深化**（文章 §6）：跨 tick 差分（健康时不唤醒）、停滞识别（看起来在跑其实不动）、常驻指令
 - **Router 分片**（文章 §2.1）：按 Thread 稳定分配、分片会话按需创建、健康可见；默认关闭
-- **历史外壳**（`windows-app/`）：便携布局、内置工具链、安装器、诊断页、多实例——代码保留但**非当前推荐路线**，见文末「历史路线」
 
 ## 第一次使用
 
@@ -136,8 +134,7 @@ Windows 上，让它能像普通软件一样安装、启动、常驻，并把设
 ## 多实例 / 多上下文边界
 
 一个后端只服务一个 `stateDir`（锁保护）。多个上下文边界 = 多个 profile / 多个 `stateDir`，各自独立重启、独立 Watchdog。
-详见 [`docs/015`](docs/015-multi-instance.md) 与 [`docs/016`](docs/016-multi-instance-app.md)。
-`windows-app\instances.ps1` 的快捷方式流程属于历史外壳路线，见文末。
+详见 [`docs/015`](docs/015-multi-instance.md)；[`docs/016`](docs/016-multi-instance-app.md) 只记录已移除外壳的历史做法。
 
 ## 控制回路与分片
 
@@ -152,23 +149,9 @@ Windows 上，让它能像普通软件一样安装、启动、常驻，并把设
 
 设计与取舍见 [`docs/012`](docs/012-watchdog.md)、[`docs/017`](docs/017-independent-layer.md)。
 
-## 历史路线：便携外壳（windows-app/）
+## 桌面外壳（已移除）
 
-`windows-app/` 保留着一套便携 Electron 外壳：自带后端与 git/gh/PowerShell 7、安装器、诊断与错误页、`instances.ps1`
-多实例。**它不是当前推荐路线**：日常路径已改为寄住官方应用（见「安装」）；本机上的外壳安装根与快捷方式已在
-2026-11-06 清掉（`docs/021` §2.5），源码与构建脚本保留以便需要时重建，也仍有独立维护。
-
-```powershell
-# 仅在你明确要外壳时才用：先构建再装
-node windows-app\build-portable.js
-windows-app\install.cmd -Force
-# 外壳的多实例快捷方式
-windows-app\instances.ps1 -Action add -Name team-b -Label "Team B" -StateDir "C:\Users\<you>\.dsh\state\team-b"
-```
-
-`install.ps1` 的 `irm … | iex` 一行命令依赖**已发布的 Release 资产**；当前仓库 private、未发 Release，那条命令现在会失败。
-外壳独有的三项能力（preflight 横幅、失败页重启、`--instance` 多实例）在当前机器上没有承载体；它们的旧实测记录在
-`docs/022` §9，含义是"曾在 0.2.1 上跑通、产物已清理"，不是现在可复跑。
+便携 Electron 外壳（`windows-app/`）连同根目录 `install.ps1`、构建产物与专属测试已于 2026-11-07 移除，源码与历史留在 git 与 `CHANGELOG`。当前只维护插件路线：安装见上文，第二实例见 [`docs/015`](docs/015-multi-instance.md)。
 
 ## 发布者
 
@@ -177,7 +160,6 @@ windows-app\instances.ps1 -Action add -Name team-b -Label "Team B" -StateDir "C:
 ## 目录结构
 
 ```
-windows-app/     历史路线：便携 Electron 外壳、打包脚本、安装器、实例管理（非当前推荐，见「历史路线」）
 src/             插件本体（TypeScript）：来源、核心、执行器、面板服务
 locale/          面板与插件页的显示名、描述（中英）
 prompts/         提示词段落
@@ -212,7 +194,7 @@ tests/           单元与面板测试（文档与代码一致性也在其中）
 | [`docs/013`](docs/013-full-duplex.md) | 全双工交互（§4.1）对照 |
 | [`docs/014`](docs/014-chain-of-recall.md) | 链式召回（§3.3）对照 |
 | [`docs/015`](docs/015-multi-instance.md) | 多实例：一边界一实例 |
-| [`docs/016`](docs/016-multi-instance-app.md) | 应用内多实例管理与凭据种子 |
+| [`docs/016`](docs/016-multi-instance-app.md) | 桌面外壳多实例（外壳已移除，仅历史记录） |
 | [`docs/017`](docs/017-independent-layer.md) | 独立实现层：补上游未做的机制 |
 | [`docs/018`](docs/018-delivery-state.md) | 交付状态与验收清单 |
 | [`docs/019`](docs/019-video-script.md) | 发布视频脚本（分镜 + 旁白） |
@@ -234,7 +216,7 @@ tests/           单元与面板测试（文档与代码一致性也在其中）
 作为最外层兜底。
 
 **数据存在哪里？** 每个实例一个状态目录（默认 `~/.dsh/state/superagent`）：数据库、锁、工单目录、凭据目录。
-卸载应用不会删它。
+卸载插件不会删它。
 
 **仓库里有没有绑定开发机的地方？** 没有。所有路径运行时推导，文档只用 `<install>`、`%LOCALAPPDATA%`、`<checkout>`
 这类占位符；`tests/portability.spec.ts` 会扫描全仓，出现开发机的绝对路径或用户名就让测试失败。
@@ -247,7 +229,7 @@ tests/           单元与面板测试（文档与代码一致性也在其中）
 - **上游项目与设计**：[deepseek-ai/dsh-superagent-prototype](https://github.com/deepseek-ai/dsh-superagent-prototype)，
   MIT，Copyright (c) 2026 DeepSeek Harness Team。上游也明确说明：它是研究原型，不是官方产品。
 - **设计思想来源**：官方文章《Super-agent 设计探索：迈向更自主的 Agent 系统》。
-- **本适配版**：Windows 平台层、寄住官方应用的面板与交付纪律、Watchdog 深化、Router 分片、文档与测试（另含历史便携外壳），以 MIT 发布，详见 [`NOTICE`](NOTICE)。
+- **本适配版**：Windows 平台层、寄住官方应用的面板与交付纪律、Watchdog 深化、Router 分片、文档与测试，以 MIT 发布，详见 [`NOTICE`](NOTICE)。
 - **社区参考**：[hxh230802/dsh-superagent-prototype](https://github.com/hxh230802/dsh-superagent-prototype)
   （MSP 本机感知与经验库方向），其 MIT 许可与原创性归其作者。
 

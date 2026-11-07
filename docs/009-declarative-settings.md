@@ -19,7 +19,7 @@
     configPath: C:/path/to/superagent.settings.json
 ```
 
-3. 启动服务一次（`install.cmd -Force` 不会覆盖 `configPath`，它写在 profile 里）。之后改文件即生效：服务会监听这个文件（见 §7 第一条），保存后自动重新应用，不必再重启。
+3. 启动服务一次（`configPath` 写在 profile 里，插件安装/升级不会覆盖它；原来的 `install.cmd` 已随外壳移除）。之后改文件即生效：服务会监听这个文件（见 §7 第一条），保存后自动重新应用，不必再重启。
 
 ## 2. 文件格式
 
@@ -112,7 +112,7 @@ executor:
 
 ## 8. 示例文件
 
-仓库里有一份带占位符的模板：`windows-app/superagent.settings.example.json`。复制它、填好路径与账号，再把 `configPath` 指向你的副本即可；要用 YAML 就把副本改名为 `.yaml` 并按 §2 的子集重写（同一份配置的两种写法在 §2 各有一份）。
+仓库里有一份带占位符的模板：`schema/declarative-settings.example.json`。复制它、填好路径与账号，再把 `configPath` 指向你的副本即可；要用 YAML 就把副本改名为 `.yaml` 并按 §2 的子集重写（同一份配置的两种写法在 §2 各有一份）。
 
 ## 9. `$prune`：删除也需要声明
 

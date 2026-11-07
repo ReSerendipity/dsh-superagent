@@ -15,9 +15,10 @@ it is not an official DeepSeek product, and the design discussed in the article
 What this repository adds on top of upstream (all MIT, all opt-in or documented):
 
   * a native Windows desktop application (Electron shell, portable layout, bundled git/gh/pwsh,
-    installer and shortcuts), under windows-app/
-  * multi-instance support: one context boundary per instance, separate state directories,
-    per-instance credentials and a management window
+    installer and shortcuts), under windows-app/ — removed from this repository on 2026-11-07;
+    the credit below is retained as provenance for the removed material
+  * multi-instance support: one context boundary per instance, separate state directories and
+    per-instance credentials (the desktop management window belonged to the removed shell)
   * the external control loop ("Watchdog") deepened beyond upstream: cross-tick diffing, stall
     detection, silence when nothing changed, and a standing instruction channel
   * Router sharding (article §2.1), off by default: stable Thread placement, shard Sessions created
@@ -37,7 +38,7 @@ three separate sources, and the split is honest about which parts came from wher
   * the official prototype above — the domain model, engine, sources, prompts and panel;
   * Check-mj's Windows port (https://github.com/Check-mj/dsh-superagent-windows) — portions of the Windows
     layer were first written there: `windows-app/` (the Electron shell, installer, bundled tools, instance
-    manager) and docs/011–docs/018. That author's work is MIT, like this repository; it is credited here
+    manager; removed from this repository on 2026-11-07) and docs/011–docs/018. That author's work is MIT, like this repository; it is credited here
     and was the origin of that material, but this repository keeps an independent history and its own
     direction, so it is not a fork of that project and no commit history was carried over after 0.3.0;
   * the external-agent-orchestration discipline — the operator-side rules injected into the team prompt
@@ -46,4 +47,4 @@ three separate sources, and the split is honest about which parts came from wher
     both designed here.
 
 Maintainer of this adaptation: ReSerendipity (https://github.com/ReSerendipity)
-Prior Windows adaptation, and the origin of windows-app/ and docs/011–docs/018: Check-mj (https://github.com/Check-mj)
+Prior Windows adaptation, and the origin of windows-app/ (removed 2026-11-07) and docs/011–docs/018: Check-mj (https://github.com/Check-mj)
