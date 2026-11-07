@@ -86,7 +86,10 @@ it('never trades in a credential', () => {
 const HOST_PACKAGE = /^@deepseek-ai\//
 // The panel bundle runs in the renderer, where the application already provides React.
 const PANEL_PACKAGES = new Set(['react', 'react-dom'])
-const BUILTINS = new Set(builtinModules.flatMap(name => [name, `node:${name}`]))
+// `node:sqlite` is importable from 22.13 on, but stays out of `builtinModules` while it is marked
+// experimental, so a Node-version-dependent list would fail the gate on some runners and pass on
+// others. Name it explicitly rather than making the verdict depend on the runner's build.
+const BUILTINS = new Set([...builtinModules.flatMap(name => [name, `node:${name}`]), 'node:sqlite'])
 /** A specifier without its subpath, so `node:fs/promises` and `@scope/pkg/x` compare against their package. */
 const packageOf = (id: string): string => {
   const cut = id.indexOf('/', id.startsWith('@') ? id.indexOf('/') + 1 : 0)
