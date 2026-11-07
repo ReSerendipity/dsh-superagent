@@ -14,3 +14,7 @@ results.json
 
 # Plugin tarballs built by pnpm pack:plugin (artifacts, not sources).
 dist/
+
+# Governance (ReSerendipity/.github §7.1 / §13.1): local-only container and agent context.
+/local/
+AGENTS.md
