@@ -4,11 +4,6 @@ node_modules/
 .env
 coverage/
 
-# Windows desktop application: build outputs and local state, not sources.
-windows-app/Superagent/
-windows-app/verification/
-windows-app/node_modules/
-
 # vitest JSON reporter output
 results.json
 

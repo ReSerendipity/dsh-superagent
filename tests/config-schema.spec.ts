@@ -9,7 +9,7 @@ import { DECLARATIVE_BLOCK_NAMES, declarativeJsonSchema } from '../src/app/confi
 const root = join(fileURLToPath(new URL('.', import.meta.url)), '..')
 const committed = (): string => readFileSync(join(root, 'schema', 'declarative-settings.schema.json'), 'utf8')
 const example = (): Record<string, unknown> =>
-  JSON.parse(readFileSync(join(root, 'windows-app', 'superagent.settings.example.json'), 'utf8')) as Record<string, unknown>
+  JSON.parse(readFileSync(join(root, 'schema', 'declarative-settings.example.json'), 'utf8')) as Record<string, unknown>
 
 it('declares exactly the blocks a declarative file may name, plus $prune', () => {
   const schema = declarativeJsonSchema() as { properties: Record<string, unknown> }

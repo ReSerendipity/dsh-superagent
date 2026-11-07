@@ -70,7 +70,6 @@ if (-not $node) { $node = Find-Tool 'node' @() }
 $gh = $Gh
 if (-not $gh) {
   $gh = Find-Tool 'gh' @(
-    (Join-Path $env:LOCALAPPDATA 'Programs\Superagent\tools\gh\bin\gh.exe'),
     (Join-Path ${env:ProgramFiles} 'GitHub CLI\gh.exe')
   )
 }
@@ -205,5 +204,5 @@ if ($fail.Count) {
   exit 1
 }
 Write-Host 'READY TO PUBLISH.' -ForegroundColor Green
-Write-Host 'Remaining manual steps (docs/020): start the app and confirm setup runs, open the panel guide, and try the one-line install on a clean profile.'
+Write-Host 'Remaining manual steps (docs/020): start the app and confirm setup runs, open the panel guide, and install the tarball into a clean profile.'
 exit 0

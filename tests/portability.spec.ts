@@ -8,7 +8,7 @@ import { join, relative } from 'node:path'
 import { expect, it } from 'vitest'
 
 const ROOT = join(import.meta.dirname, '..')
-const SKIP = new Set(['node_modules', '.git', '.artifacts', 'lib', 'Superagent', 'coverage', 'dist'])
+const SKIP = new Set(['node_modules', '.git', '.artifacts', 'lib', 'coverage', 'dist'])
 const TEXT = /\.(md|ts|tsx|js|mjs|cjs|json|ya?ml|ps1|cmd|sh|txt)$/
 const BINARY = /\.(png|ico|jpg|jpeg|webp|zip|zst|zstd|exe|dll|pak|dat|bin|pdf)$/
 

@@ -64,7 +64,7 @@ type InstanceStatus = output<typeof InstanceStatusSchema>;
 //#endregion
 //#region src/app/instances-view.d.ts
 /**
- * The read side of the cross-instance view: one report per record in the shell's `config/instances.json`, built only
+ * The read side of the cross-instance view: one report per record in the instance registry `config/instances.json`, built only
  * from files another process already wrote. This module never writes, never opens the instance database, never takes
  * the state lock and never starts or stops anything — the `ViewIo` seam exists so a test can prove that.
  *
@@ -145,7 +145,7 @@ interface ProbeReply {
   };
 }
 interface CollectOptions {
-  /** Directory that holds `config/instances.json` (the shell's install root). */
+  /** Directory that holds `config/instances.json` (the install root the caller names). */
   installRoot?: string;
   /** Tests inject records directly; production reads them from `installRoot`. */
   records?: readonly InstanceRecord[];

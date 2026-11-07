@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { INSTANCE_STATUS_FILE, INSTANCE_STATUS_SCHEMA, INSTANCE_STATUS_STALE_MS, InstanceStatusSchema, type InstanceStatus } from './instance-status.ts'
 
 /**
- * The read side of the cross-instance view: one report per record in the shell's `config/instances.json`, built only
+ * The read side of the cross-instance view: one report per record in the instance registry `config/instances.json`, built only
  * from files another process already wrote. This module never writes, never opens the instance database, never takes
  * the state lock and never starts or stops anything — the `ViewIo` seam exists so a test can prove that.
  *
@@ -75,7 +75,7 @@ export interface ProbeReply {
 }
 
 export interface CollectOptions {
-  /** Directory that holds `config/instances.json` (the shell's install root). */
+  /** Directory that holds `config/instances.json` (the install root the caller names). */
   installRoot?: string
   /** Tests inject records directly; production reads them from `installRoot`. */
   records?: readonly InstanceRecord[]
@@ -112,7 +112,7 @@ const readOnlyGet = async (port: number): Promise<ProbeReply | null> => {
 
 const seconds = (milliseconds: number): number => Math.max(0, Math.round(milliseconds / 1000))
 
-/** Reads `config/instances.json` with the same shape the desktop shell writes. */
+/** Reads `config/instances.json` in the shape the desktop shell wrote (the shell was removed on 2026-11-07; the file is still accepted). */
 function readRecords(installRoot: string, io: ViewIo): { records: InstanceRecord[]; problem: string | null } {
   const file = join(installRoot, 'config', 'instances.json')
   if (!io.existsSync(file)) return { records: [], problem: `no instance records at ${file}` }
