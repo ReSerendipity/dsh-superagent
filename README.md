@@ -11,13 +11,15 @@
 
 ## 安装
 
-**在 DeepSeek Harness 应用里**：插件 → 添加插件，粘贴本仓库地址与完整 40 位 commit。等价的命令行：
+**在 DeepSeek Harness 应用里**：插件 → 添加插件，粘贴本仓库地址；等价的命令行是：
 
 ```powershell
-dsh plugin --profile superagent add "git+https://github.com/ReSerendipity/dsh-superagent.git#<40 位 commit>"
+dsh plugin --profile superagent add "git+https://github.com/ReSerendipity/dsh-superagent.git"
 ```
 
-`dsh plugin add` 把 spec 原样交给 pnpm（`bin.js` 转发 `pnpm add`，插件管理器不校验 ref）。因此 `#` 后也可以写分支、tag 或 7 位以上的短 sha，都能装；它们在安装时被解析成一个具体 commit 记进 `pnpm-lock.yaml`。代价是分支/tag 不钉版本：新建 profile 或删掉锁再装会取当时的分支头，升级也不受控。要复现同一份构建就钉 40 位 sha，升级时手动换掉它。
+装的是 `main` 当前最新提交；`dsh plugin add` 把 spec 原样交给 pnpm，锁文件会记下解析到的具体 commit。
+
+**可选：锁定某个提交。** 团队统一版本、复现问题或 CI 需要固定构建时，在地址末尾加 `#<40 位 commit>`：`dsh plugin --profile superagent add "git+https://github.com/ReSerendipity/dsh-superagent.git#<40 位 commit>"`。代价是升级要手动换 sha，否则会一直停在旧版。
 
 仓库自带 `lib/` 构建产物，安装时不需要再构建。要求 Node `^22.19.0 || >=24`、DeepSeek Harness `>=0.2.1-alpha.2 <0.3.0`；一个 `stateDir` 只允许一个后端（锁保护）。
 
@@ -95,7 +97,9 @@ tarball、本地目录、独立 profile 与常驻服务见 [WINDOWS-SETUP.md](do
 
 It is built on the [deepseek-ai/dsh-superagent-prototype](https://github.com/deepseek-ai/dsh-superagent-prototype) and is **not an official DeepSeek product**; additions in this repository are MIT as well — the upstream license and copyright notice are in [NOTICE](NOTICE), the repository license in [LICENSE](LICENSE).
 
-**Install.** *Plugins → Add plugin* in the app, paste this repository's GitHub URL with a full 40-character commit, or run `dsh plugin --profile <name> add "git+https://github.com/ReSerendipity/dsh-superagent.git#<commit>"`. A full sha is the recommended form: `dsh plugin add` hands the spec to pnpm verbatim, and pnpm also accepts a branch, a tag or a unique short sha — those install too, but each is resolved to one commit only at install time and recorded in `pnpm-lock.yaml`, so a fresh profile or a reinstall without the lock follows whatever the ref points to then, and upgrading means editing the sha. The repo ships built artifacts in `lib/`, so no build step is needed at install time. Requirements: Node `^22.19.0 || >=24`, DeepSeek Harness `>=0.2.1-alpha.2 <0.3.0`; one backend per state directory (lock-protected).
+**Install.** *Plugins → Add plugin* in the app and paste this repository's GitHub URL, or run `dsh plugin --profile <name> add "git+https://github.com/ReSerendipity/dsh-superagent.git"`. This installs the latest commit on `main`; `dsh plugin add` hands the spec to pnpm verbatim, and the lockfile records the commit it resolved.
+
+**Optional — pin a build.** For a team-wide version, reproducing an issue or CI, append `#<full 40-character commit>` to the URL (`...git#<commit>`); the cost is that upgrading means editing the sha, otherwise the install stays on that old build. The repo ships built artifacts in `lib/`, so no build step is needed at install time. Requirements: Node `^22.19.0 || >=24`, DeepSeek Harness `>=0.2.1-alpha.2 <0.3.0`; one backend per state directory (lock-protected).
 
 **Honest limits.** Windows only, no macOS/Linux support; executors run with full OS access by design (an operator-trust model, not a sandbox); no published Release yet; the project is maintained by one person. Differences from upstream are enumerated in [docs/WINDOWS-DELTA.md](docs/WINDOWS-DELTA.md).
 
