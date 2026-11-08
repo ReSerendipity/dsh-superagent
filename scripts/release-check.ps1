@@ -1,11 +1,13 @@
 ﻿# Release rehearsal for DSH-Superagent: one command that says whether this checkout may be published.
 #
 #   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\release-check.ps1
-#   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\release-check.ps1 -SkipTests   # fast structural pass
+#   powershell -NoProfile -ExecutionPolicy Bypass -File scripts\release-check.ps1 -SkipTests   # skips typecheck/tests, still builds lib
 #
 # It checks the things that must never be wrong for a public release: the tree is clean and pushed, the attribution to
-# the upstream project is present everywhere a reader looks, the build and the whole test suite pass, and the published
-# release's assets match the checksum the one-line installer will verify.
+# the upstream project is present everywhere a reader looks, the committed build matches a fresh build, the whole test
+# suite passes, and the published release's assets match the checksum the one-line installer will verify.
+#
+# Any Skip switch makes the verdict `NOT VERIFIED` (exit 2): a partial run must never print READY TO PUBLISH.
 #
 # Nothing here is tied to one machine: the version comes from package.json, the tool locations are discovered, and the
 # repository name is a parameter.
@@ -22,6 +24,7 @@ $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $pass = New-Object System.Collections.Generic.List[string]
 $fail = New-Object System.Collections.Generic.List[string]
+$skipped = New-Object System.Collections.Generic.List[string]
 
 function Check([string]$name, [scriptblock]$probe) {
   try {
@@ -118,27 +121,28 @@ Check 'changelog has this version' {
   $Version
 }
 
-# ---------------------------------------------------------------- build and tests
+# ---------------------------------------------------------------- build and lib freshness
+Check 'pnpm available' { Need $pnpm 'pnpm not found on PATH'; & $pnpm --version }
+
+# A git install serves `lib/` as committed, so a stale build ships old behaviour while every source-level check
+# stays green. This file itself is the one that caught a stale lib twice; keep it a gate in every mode, including
+# -SkipTests, and build first so "clean" really means "matches src".
+Check 'committed lib matches a fresh build' {
+  Push-Location $root
+  try { & $pnpm build | Out-Null; Need ($LASTEXITCODE -eq 0) ('build exited ' + $LASTEXITCODE) }
+  finally { Pop-Location }
+  $dirty = & $git -C $root status --porcelain -- lib
+  Need (-not $dirty) ('lib/ is stale - rebuild and commit it: ' + (($dirty | Select-Object -First 5) -join ', '))
+  'lib/ is what a git install serves'
+}
+
+# ---------------------------------------------------------------- typecheck and tests
 if (-not $SkipTests) {
-  Check 'pnpm available' { Need $pnpm 'pnpm not found on PATH'; & $pnpm --version }
   Check 'typecheck' {
     Push-Location $root
     try { & $pnpm typecheck | Out-Null; Need ($LASTEXITCODE -eq 0) ('typecheck exited ' + $LASTEXITCODE) }
     finally { Pop-Location }
     'tsc --noEmit'
-  }
-  Check 'build' {
-    Push-Location $root
-    try { & $pnpm build | Out-Null; Need ($LASTEXITCODE -eq 0) ('build exited ' + $LASTEXITCODE) }
-    finally { Pop-Location }
-    'tsdown'
-  }
-  # A git install serves `lib/` as committed, so a stale build ships old behaviour while every source-level check
-  # stays green. This file itself is the one that caught a stale lib twice; keep it a gate rather than a habit.
-  Check 'committed lib matches a fresh build' {
-    $dirty = & $git -C $root status --porcelain -- lib
-    Need (-not $dirty) ('lib/ is stale - rebuild and commit it: ' + (($dirty | Select-Object -First 5) -join ', '))
-    'lib/ is what a git install serves'
   }
   Check 'tests' {
     Push-Location $root
@@ -147,7 +151,9 @@ if (-not $SkipTests) {
     'vitest run (includes portability and release invariants)'
   }
 } else {
-  Write-Host 'SKIP  build and tests (-SkipTests)' -ForegroundColor DarkYellow
+  $null = $skipped.Add('typecheck')
+  $null = $skipped.Add('tests')
+  Write-Host 'SKIP  typecheck and tests (-SkipTests)' -ForegroundColor DarkYellow
 }
 
 # ---------------------------------------------------------------- the published release
@@ -191,6 +197,7 @@ if (-not $SkipOnline) {
     'the release ships exactly the artifact this checkout builds'
   }
 } else {
+  $null = $skipped.Add('online release checks')
   Write-Host 'SKIP  release checks (-SkipOnline)' -ForegroundColor DarkYellow
 }
 
@@ -198,11 +205,16 @@ if (-not $SkipOnline) {
 Write-Host ''
 $verdictColor = 'Green'
 if ($fail.Count) { $verdictColor = 'Red' }
-Write-Host ('=== ' + $pass.Count + ' passed, ' + $fail.Count + ' failed ===') -ForegroundColor $verdictColor
+Write-Host ('=== ' + $pass.Count + ' passed, ' + $fail.Count + ' failed, ' + $skipped.Count + ' skipped ===') -ForegroundColor $verdictColor
 if ($fail.Count) {
   Write-Host 'NOT READY TO PUBLISH:' -ForegroundColor Red
   foreach ($item in $fail) { Write-Host ('  - ' + $item) -ForegroundColor Red }
   exit 1
+}
+if ($skipped.Count) {
+  Write-Host ('NOT VERIFIED - skipped: ' + ($skipped -join ', ')) -ForegroundColor Yellow
+  Write-Host 'This checkout is not proven ready to publish; rerun without -SkipTests / -SkipOnline for a verdict.' -ForegroundColor Yellow
+  exit 2
 }
 Write-Host 'READY TO PUBLISH.' -ForegroundColor Green
 Write-Host 'Remaining manual steps (docs/020): start the app and confirm setup runs, open the panel guide, and install the tarball into a clean profile.'

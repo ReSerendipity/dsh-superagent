@@ -61,7 +61,7 @@ src/infra ──→ src/core ←──┐          上游（不依赖任何本�
 - 不承载：密钥与 token（只走环境变量与 `gh` 凭据目录）、`local/` 与 `AGENTS.md`（仅本地）、构建产物以外的生成物（`dist/`、`__pycache__/`）。
 - `lib/` 入库是**有意例外**：git 安装路线要求产物随仓库走，否则装机即失败。
 - Mode B（第二 GitHub 账号的团队语义）搁置；社区 Source 依赖的 `inject: ['orchestrator']` 未接（原因见 `docs/024-community-sources.md`）。
-- 与相邻仓分工：`superagent-demo` 是 Mode A 首单验证的目标仓库，不含插件代码；`windows-app/` 是已移除的历史外壳，与插件运行期无关。
+- 与相邻仓分工：`<maintainer>/<repo>` 是 Mode A 首单验证的目标仓库，不含插件代码；`windows-app/` 是已移除的历史外壳，与插件运行期无关。
 
 ## 6. 变更影响面
 

@@ -110,7 +110,8 @@ gh api --method POST -H "Content-Type: application/gzip" --input <tgz> "<upload_
 gh api --method POST -H "Content-Type: text/plain" --input <sha> "<upload_url>?name=dsh-superagent-<ver>.tgz.sha256"
 
 # 5. 再跑一次彩排，确认资产 digest 与本地 tarball 一致
-pnpm release:check -SkipTests
+pnpm release:check            # 全跑，只有全跑才可能打印 READY TO PUBLISH
+#    只验在线资产时可用 pnpm release:check -SkipTests，结论会标 NOT VERIFIED（exit 2）
 
 # 6. 人工确认（彩排覆盖不到的部分）
 #    启动应用：setup 正常、面板「介绍」可打开、tarball 能在干净 profile 装好

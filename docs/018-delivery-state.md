@@ -72,11 +72,11 @@
 `routerShards: N`（默认 1）。启用后：每个分片一个 Router Session（`<masterId>-shard-<i>`），`router` 健康项显示
 `N Router Sessions (sharded by Thread)`，候选按 Thread 稳定落到同一分片。
 
-要验证分发，需要一条真实环境事件：在 `Check-mj/superagent-playground` 里由**另一个账号**（`WEAaaa-sudo`）给 issue 发
+要验证分发，需要一条真实环境事件：在 `<maintainer>/<repo>` 里由**另一个账号**给 issue 发
 一条评论/新开 issue。看日志与路由：该 Thread 的候选只出现在其分片 Session 里，主 Router 不接它；同一 Thread 的第二条
 事件必须落同一分片。智能体账号不能自己触发自己（设计约束），所以这一步无法用本机脚本完成。
 
-**验收结果（2026-11-01）**：✅ 通过。用 `WEAaaa-sudo` 的非 @ 评论完成了上面的检查，结果见 §3 的 P2 段落。
+**验收结果（2026-11-01）**：✅ 通过。用另一个账号的非 @ 评论完成了上面的检查，结果见 §3 的 P2 段落。
 
 ## 7. P1 手动验收步骤（已失效，仅存档）
 

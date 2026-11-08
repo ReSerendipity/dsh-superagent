@@ -4,7 +4,8 @@
 // visible, and no credential may ever land in a tracked file. These checks run with the normal test suite so a release
 // cannot quietly lose either. The built `lib` is checked the same way because an install route can lose it silently: a
 // plugin installed as a linked directory is given no dependencies, so anything left outside the bundle fails to load.
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { readdirSync, readFileSync } from 'node:fs'
 import { builtinModules } from 'node:module'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
@@ -13,6 +14,26 @@ const ROOT = join(import.meta.dirname, '..')
 const read = (relative: string): string => readFileSync(join(ROOT, relative), 'utf8')
 const UPSTREAM = 'deepseek-ai/dsh-superagent-prototype'
 const BUILD = 'ReSerendipity/dsh-superagent'
+const BINARY = /\.(png|ico|jpg|jpeg|webp|gif|zip|gz|zst|zstd|exe|dll|pak|dat|bin|pdf)$/i
+
+/** Credential shapes that must never appear in a tracked file. */
+export const SUSPICIOUS: { name: string; pattern: RegExp }[] = [
+  { name: 'GitHub personal access token', pattern: /ghp_[A-Za-z0-9]{20,}/ },
+  { name: 'GitHub fine-grained token', pattern: /github_pat_[A-Za-z0-9_]{20,}/ },
+  { name: 'provider API key shape', pattern: /sk-[A-Za-z0-9]{20,}/ },
+  { name: 'private key block', pattern: /-----BEGIN [A-Z ]*PRIVATE KEY-----/ },
+]
+
+/** Every credential shape `text` contains. */
+export function scanCredentials(text: string): string[] {
+  return SUSPICIOUS.filter(({ pattern }) => pattern.test(text)).map(({ name }) => name)
+}
+
+/** Every tracked file that is not a known binary, so the scan covers src/, prompts/, docs/, scripts/, lib/ and locale/. */
+export function trackedTextFiles(): string[] {
+  return execFileSync('git', ['-C', ROOT, 'ls-files', '-z'], { encoding: 'utf8' })
+    .split('\0').filter(Boolean).filter(file => !BINARY.test(file))
+}
 
 it('keeps the upstream attribution visible in every place a reader looks', () => {
   const license = read('LICENSE')
@@ -68,19 +89,18 @@ it('has a changelog with the published version', () => {
 })
 
 it('never trades in a credential', () => {
-  const suspicious = [
-    /ghp_[A-Za-z0-9]{20,}/, // GitHub personal access token
-    /github_pat_[A-Za-z0-9_]{20,}/, // fine-grained token
-    /sk-[A-Za-z0-9]{20,}/, // provider API key shape
-    /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
-  ]
-  const offenders: string[] = []
-  for (const relative of ['package.json', 'README.md', 'NOTICE', 'CHANGELOG.md', 'install.ps1', 'cordis.patch.yml']) {
-    if (!existsSync(join(ROOT, relative))) continue
-    const text = read(relative)
-    for (const pattern of suspicious) if (pattern.test(text)) offenders.push(relative)
-  }
+  const files = trackedTextFiles()
+  // An empty enumeration is not a pass: the scan has to see the repository.
+  expect(files.length).toBeGreaterThan(0)
+  const offenders = files.flatMap(file => scanCredentials(readFileSync(join(ROOT, file), 'utf8'))
+    .map(name => `${file}: ${name}`))
   expect(offenders).toEqual([])
+})
+
+it('the credential scanner catches a planted token, so it is not passing by blindness', () => {
+  const planted = `token = "${'ghp_'}${'a'.repeat(36)}"`
+  expect(scanCredentials(planted)).toContain('GitHub personal access token')
+  expect(scanCredentials('this file carries no credential')).toEqual([])
 })
 
 const HOST_PACKAGE = /^@deepseek-ai\//

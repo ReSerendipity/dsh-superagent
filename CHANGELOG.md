@@ -59,11 +59,11 @@ against a fresh generation, with a negative control that deletes one block and e
 "the file exists" and "the file is current" stay distinguishable. Regenerate after changing a field:
 `node --experimental-transform-types scripts/export-settings-schema.ts`.
 
-### Changed — this machine's panel overlay now carries the factory discipline
+### Changed — the panel overlay now carries the factory discipline
 
 Factory defaults gained the discipline text on 2026-11-06, but a profile keeps whatever the panel saved *before*
-that change: the stored revision wins over the files. This machine was still on `revision 5`'s
-`DORO-DISCIPLINE-V1`. The three sections were re-saved from `prompts/team/*.md` as `revision 8`
+that change: the stored revision wins over the files. The stored overlay was still on `revision 5`'s
+`MAINTAINER-DISCIPLINE-V1`. The three sections were re-saved from `prompts/team/*.md` as `revision 8`
 (`source: panel`, `previousRevision 7`, `skills.orchestration-discipline` preserved), so `current` and `defaults`
 now carry the same `VERIFICATION-DISCIPLINE-V1` marker. The check is the marker names in the store, not the
 existence of the files — see `docs/021-feature-evidence.md` §3.2.
@@ -76,7 +76,7 @@ now builds a self-contained workspace when **and only when** `mode: local` and `
 one empty `ticket base` commit under the repository-local placeholder identity `dsh-superagent
 <superagent@localhost>`, then `git checkout -b agent/<ticket name>`. The command set contains no `remote`, `push` or
 `clone`, so "never pushes" is structural rather than disciplinary. `mode: github` and an operator-supplied `prepare`
-are byte-for-byte unchanged. `Config.mode` still defaults to `github`: whether to flip it is an owner decision with a
+are byte-for-byte unchanged. `Config.mode` still defaults to `github`: whether to flip it is a deployment decision with a
 rollback plan in `docs/026-local-delivery.md`; the implementation, its unit tests and the real-git probe are recorded
 under `docs/021` §3 第 13 条 (`ad3826c`).
 
@@ -151,7 +151,7 @@ moved into sections and the table left the default screen, and the collapse is n
 ## [0.3.0] — 2026-11-06
 
 Runs on DSH 0.2.1 and 0.2.2, installs from one tarball, and no longer needs a second program or a second
-GitHub account. Everything below is measured on this machine unless the text says otherwise.
+GitHub account. Everything below was measured on Windows unless the text says otherwise.
 
 ### Changed — an independent history, rebuilt from the same tree
 
@@ -215,11 +215,11 @@ into a throwaway profile (dependency recorded as `file:`, bundles appended, full
 looked for a retired desktop zip now build the tarball, assert its checksum file and required entries,
 and — online — compare the digest this checkout builds with the one the release carries.
 
-### Added — the desktop application is now verified by us, on this machine
+### Added — the desktop application is now verified end to end
 
-`docs/021` §2 used to be six rows that all said 实测, and every one of them described Check-mj's
+`docs/021` §2 used to be six rows that all said 实测, and every one of them described an earlier
 machine under a restricted token (`DSH_HOME` and `SUPERAGENT_STATE_DIR` pointed at temp directories).
-This is the first build, install and run performed here: `build-portable.js` → 368 MB shell →
+This is the first build, install and run performed on Windows: `build-portable.js` → 368 MB shell →
 `install.cmd -Force` (exit 0) → double-click path, no environment overrides, real `%USERPROFILE%\.dsh`.
 The shell started the backend (`pid 16412`), `[ready] backend URL: http://127.0.0.1:13393/ (10379ms)`,
 the panel rendered (`document.title: DeepSeek Harness`), no EPERM anywhere in the first-ever `app.log`,
@@ -227,14 +227,14 @@ and the backend it spawned answered `setup.problem = null` with **12 health part
 `docs/022` §9 now carries D-1…D-8 so the next person can rerun the same judgement, and §12.2 of the
 ops manual loses the row that said the normal-user path "没人跑过".
 
-### Fixed — five inherited 实测 claims this machine disproved
+### Fixed — five inherited 实测 claims disproved by measurement
 
 - **Install root is 368 MB, not ≈500 MB, and there is no `tools\` directory.** The build does not
   produce it and the installer does not copy it; the old figure came from a machine where git/gh had
   been placed there by hand.
 - Consequently preflight does **not** report `bundled tools`: `git: C:\Program Files\Git\cmd (known path)`,
-  `gh: … (where gh)`, `pwsh: … (where pwsh)`. The self-contained branch remains untested here, so
-  "ships its own git / gh / PowerShell 7" is credited to the other machine, not claimed as ours.
+  `gh: … (where gh)`, `pwsh: … (where pwsh)`. The self-contained branch remains untested in this
+  environment, so "ships its own git / gh / PowerShell 7" is credited to the other machine, not claimed as ours.
 - The window title is `DSH-Superagent` (`APP_TITLE`, and `page-title-updated` is prevented and forced
   back), not `Superagent`.
 - The `[ready] backend URL` line **never contains a token** - the shell strips the query before logging
@@ -242,14 +242,14 @@ ops manual loses the row that said the normal-user path "没人跑过".
 - Shortcuts are `DSH-Superagent.lnk` on the Desktop and `%APPDATA%\…\Start Menu\Programs\DSH-Superagent\DSH-Superagent.lnk`.
   Following the old docs (`Superagent.lnk`, no subfolder) finds nothing; `WINDOWS-SETUP` §1.2/§1.3/§3.6/§3.7/§13.1,
   `windows-app/README.md` §1 and `windows-app/INSTALL.md` 卸载 all now name the real paths, and the
-  checklist entries were re-run against this machine.
+  checklist entries were re-run against the reference environment.
 
 ### Fixed — the shipped discipline does not override a stored panel revision
 
 `docs/021` §3.2 said the durability gap was closed. It is closed **for new profiles**. Measured against
 the running backend: `GET /orchestrator/api/prompts` returns `defaults` carrying `VERIFICATION-DISCIPLINE-V1`
 (10 093 / 2 738 / 5 182) while `current` — `revision 5`, `source: panel` — still carries the older
-`DORO-DISCIPLINE-V1` and does not contain the new marker. A profile that already stored its own text wins,
+`MAINTAINER-DISCIPLINE-V1` and does not contain the new marker. A profile that already stored its own text wins,
 silently. `docs/022` §8 turns that into criteria P8-1…P8-3: any claim that depends on the discipline must
 name the profile and compare `current` with `defaults`, and is 未证 otherwise.
 
@@ -365,7 +365,7 @@ P7-8 records the observation; P7-9 records that `mode: local` alone still leaves
 health part, because P7-1 assumes the Source is genuinely disabled. The read path is unaffected and is
 what this run exercised.
 
-### Changed — the desktop shell is retired on this machine
+### Changed — the desktop shell is retired
 
 With the plugin living inside the official application, the second program became redundant and was
 removed here: the install root (`%LOCALAPPDATA%\Programs\Superagent`, 368 MB) and the build output
@@ -378,7 +378,7 @@ Electron cache under `node_modules\electron\dist` (so one command rebuilds the s
 The consequence is written down rather than glossed: the §2.1 measurements can no longer be re-run in
 place, criteria D-1…D-8 still hold but now mean "measured on 0.2.1, artifacts since cleaned", and the
 three capabilities unique to the shell (preflight banner, click-to-restart failure page, `--instance`)
-have no carrier on this machine. `docs/021` §2.5 and `WINDOWS-SETUP` §1.3 carry the restore recipe.
+have no carrier. `docs/021` §2.5 and `WINDOWS-SETUP` §1.3 carry the restore recipe.
 
 ### Known gap — no desktop release asset
 
@@ -415,7 +415,7 @@ discipline nor the raised evaluation budget - confirmed by installing both refs 
 
 ### Added — the verification discipline ships in the defaults
 
-The operator discipline was previously held only in this machine's panel prompt revisions, so a
+The operator discipline was previously held only in a panel prompt revision, so a
 fresh install lost it silently and no test turned red. `docs/021` §6.3 measured the consequence:
 the same acceptance ticket listed every command and output on a profile carrying the discipline,
 and produced only "the five items each match" on a clean install.
@@ -428,7 +428,7 @@ inside the delivered message rather than an internal report, and no weakening a 
 Only the universal rules were shipped. The line that told workers to read `docs/agent-contract.md`
 was **not** carried over - that file exists in neither this repository nor the monitored one, so as
 a default it would send every installation's agents to read something that is not there. The copy
-in this machine's profile was rewritten into a conditional lookup at prompt revision 5.
+in the reference profile was rewritten into a conditional lookup at prompt revision 5.
 
 `model-surface`'s prompt budgets moved from 59,000/40,500 to 61,000/42,500 to pay for this. The
 measured defaults before the discipline were 58,551 and 40,341, i.e. 449 and 159 characters of
