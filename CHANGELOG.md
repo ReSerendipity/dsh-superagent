@@ -155,9 +155,11 @@ GitHub account. Everything below is measured on this machine unless the text say
 
 ### Changed — an independent history, rebuilt from the same tree
 
-The history was rebuilt on 2026-11-06: 119 commits (85 of them authored by `windows-port@localhost`) became
-three, with the tree byte-identical including the executable bit on `scripts/dsh-superagent`. The upstream
-baseline moved from a tag to `.upstream-baseline`, because a rebuilt history cannot carry a tag pointing at
+The history was rebuilt on 2026-11-06: the old branch held 120 commits; excluding the upstream baseline root
+`6337fc8` leaves the 119 own commits (85 of them authored by `windows-port@localhost`) that became three, with
+the tree byte-identical including the executable bit on `scripts/dsh-superagent`. (`git rev-list --count --all`
+reads 121 only because the read-only `upstream/main` ref shared the clone.) The upstream baseline moved from a
+tag to `.upstream-baseline`, because a rebuilt history cannot carry a tag pointing at
 an upstream commit, and upgrades became "diff upstream against that SHA and port by hand" (WINDOWS-DELTA §5).
 Old tags were removed locally and on the remote, `reference` was dropped, and `v0.3.0` is the first tag on
 the new history. A full bundle of the previous history is kept outside the repository

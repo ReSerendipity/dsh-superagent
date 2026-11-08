@@ -3,7 +3,7 @@
 ## 提交前
 
 1. 读根 `README.md` 与 [ARCHITECTURE.md](ARCHITECTURE.md)，先弄清组件边界再改代码。特别是一条硬边界：**`src/core/**` 与上游逐字节相同，领域引擎不改**；改动集中在平台层、面板、文档与测试。
-2. 提交必须带 DCO 签名：`git commit -s`，身份用 GitHub noreply 邮箱。
+2. 提交必须带 DCO 签名：`git commit -s`，身份用 GitHub noreply 邮箱。DCO 只要求至少一行 `Signed-off-by` 与作者邮箱一致；历史上 `c4d69a7`、`c731f49` 各多出一行（同一作者另一种邮箱写法），不影响门禁，属观感问题，不改写历史。
 3. 跑本仓的测试与检查命令；失败不隐藏、不静默跳过：
 
    ```sh

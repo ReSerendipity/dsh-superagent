@@ -222,7 +222,7 @@ dsh plugin --profile <name> add "file:<abs>/dist/dsh-superagent-0.3.0.tgz"
 
 | 项 | 事实 |
 |---|---|
-| 重建前 | 119 个提交；其中 85 个作者是 `windows-port <windows-port@localhost>`（Windows 层早期历史），根提交是把上游树重新提交成的 `6337fc8` |
+| 重建前 | 旧 `main` 共 120 个提交（含把上游树重新提交成的根 `6337fc8`）；本仓自有提交 119 个，其中 85 个作者是 `windows-port <windows-port@localhost>`（Windows 层早期历史）。`git rev-list --count --all` 读 121，只因同一克隆里还有只读的 `upstream/main` |
 | 备份 | `<you>\APP\repository\dsh-superagent-full-20261106-201647.bundle`（`git bundle verify`：`records a complete history`，含全部分支与 tag） |
 | 重建后 | **3 个提交**：`66be2cd` 根（bundle：引擎/来源/面板/提示词 + 契约测试 + LICENSE/NOTICE + `.upstream-baseline`）、`0cbf428`（Windows 层与值守脚本）、`a4698c5`（文档） |
 | 一致性 | `git diff --summary <旧 main> <新 main>` **输出为空**——树逐字节相同，**含 `scripts/dsh-superagent` 的 `100755` 可执行位**（第一次重建丢了它，重做时用 `git update-index --chmod=+x` 修回） |
