@@ -14,8 +14,10 @@
 **在 DeepSeek Harness 应用里**：插件 → 添加插件，粘贴本仓库地址与完整 40 位 commit。等价的命令行：
 
 ```powershell
-dsh plugin --profile superagent add "git+https://github.com/ReSerendipity/dsh-superagent.git#<完整 commit>"
+dsh plugin --profile superagent add "git+https://github.com/ReSerendipity/dsh-superagent.git#<40 位 commit>"
 ```
+
+`dsh plugin add` 把 spec 原样交给 pnpm（`bin.js` 转发 `pnpm add`，插件管理器不校验 ref）。因此 `#` 后也可以写分支、tag 或 7 位以上的短 sha，都能装；它们在安装时被解析成一个具体 commit 记进 `pnpm-lock.yaml`。代价是分支/tag 不钉版本：新建 profile 或删掉锁再装会取当时的分支头，升级也不受控。要复现同一份构建就钉 40 位 sha，升级时手动换掉它。
 
 仓库自带 `lib/` 构建产物，安装时不需要再构建。要求 Node `^22.19.0 || >=24`、DeepSeek Harness `>=0.2.1-alpha.2 <0.3.0`；一个 `stateDir` 只允许一个后端（锁保护）。
 
@@ -93,7 +95,7 @@ tarball、本地目录、独立 profile 与常驻服务见 [WINDOWS-SETUP.md](do
 
 It is built on the MIT-licensed [deepseek-ai/dsh-superagent-prototype](https://github.com/deepseek-ai/dsh-superagent-prototype) by the DeepSeek Harness Team and is **not an official DeepSeek product**; additions in this repository are MIT as well — see [LICENSE](LICENSE) and [NOTICE](NOTICE).
 
-**Install.** *Plugins → Add plugin* in the app, paste this repository's GitHub URL with a full 40-character commit, or run `dsh plugin --profile <name> add "git+https://github.com/ReSerendipity/dsh-superagent.git#<commit>"`. The repo ships built artifacts in `lib/`, so no build step is needed at install time. Requirements: Node `^22.19.0 || >=24`, DeepSeek Harness `>=0.2.1-alpha.2 <0.3.0`; one backend per state directory (lock-protected).
+**Install.** *Plugins → Add plugin* in the app, paste this repository's GitHub URL with a full 40-character commit, or run `dsh plugin --profile <name> add "git+https://github.com/ReSerendipity/dsh-superagent.git#<commit>"`. A full sha is the recommended form: `dsh plugin add` hands the spec to pnpm verbatim, and pnpm also accepts a branch, a tag or a unique short sha — those install too, but each is resolved to one commit only at install time and recorded in `pnpm-lock.yaml`, so a fresh profile or a reinstall without the lock follows whatever the ref points to then, and upgrading means editing the sha. The repo ships built artifacts in `lib/`, so no build step is needed at install time. Requirements: Node `^22.19.0 || >=24`, DeepSeek Harness `>=0.2.1-alpha.2 <0.3.0`; one backend per state directory (lock-protected).
 
 **Honest limits.** Windows only, no macOS/Linux support; executors run with full OS access by design (an operator-trust model, not a sandbox); no published Release yet; the project is maintained by one person. Differences from upstream are enumerated in [docs/WINDOWS-DELTA.md](docs/WINDOWS-DELTA.md).
 
@@ -174,13 +176,8 @@ tests/           单元与面板测试（文档与代码一致性也在其中）
 
 ## 致谢与归属
 
-- **上游项目与设计**：[deepseek-ai/dsh-superagent-prototype](https://github.com/deepseek-ai/dsh-superagent-prototype)，
-  MIT，Copyright (c) 2026 DeepSeek Harness Team。上游也明确说明：它是研究原型，不是官方产品。
 - **设计思想来源**：官方文章《Super-agent 设计探索：迈向更自主的 Agent 系统》。
-- **本仓新增部分**：Windows 平台层、管理面板与交付纪律、Watchdog 深化、Router 分片、文档与测试，以 MIT 发布，详见 [`NOTICE`](NOTICE)。
-- **社区参考**：[hxh230802/dsh-superagent-prototype](https://github.com/hxh230802/dsh-superagent-prototype)
-  （MSP 本机感知与经验库方向），其 MIT 许可与原创性归其作者。
-- **早期内容**：`docs/011`–`docs/018` 的部分内容最初由 [Check-mj 的 Windows 移植](https://github.com/Check-mj/dsh-superagent-windows) 编写（同为 MIT），三处来源的分工在 [`NOTICE`](NOTICE) 里写明。
+- 上游与第三方来源的许可与版权声明统一写在 [`NOTICE`](NOTICE)；本仓许可见 [`LICENSE`](LICENSE)。
 
 ## 许可
 
