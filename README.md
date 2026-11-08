@@ -21,21 +21,21 @@ dsh plugin --profile superagent add "git+https://github.com/ReSerendipity/dsh-su
 
 tarball、本地目录、独立 profile 与常驻服务见 [WINDOWS-SETUP.md](docs/WINDOWS-SETUP.md)。当前没有已发布的 Release；离线发布闸门 `pnpm release:check -SkipOnline` 可随时跑。
 
-![管理面板「概览」页：运行判读为「正常（对应 CLI 退出码 0）」，含派一张工单表单、待处理工单与执行器统计](docs/assets/readme-overview-local-20261107.png)
+![插件管理器「已安装插件」：DSH-Superagent 开关为启用](docs/assets/readme-plugin-installed-20261108.png)
 
-> **图**：管理面板「概览」页，本机真实运行截图（2026-11-07，`f426ec5` 构建，全新实例、`mode: local`、工单历史为空）。
-> **Figure**: the management panel's Overview tab, a real local run (2026-11-07, build `f426ec5`, a fresh instance in `mode: local` with an empty ticket history).
-
-![「来源」页：GitHub 已关闭，本地收件目录「运行中」](docs/assets/readme-sources-local-20261107.png)
-
-> **图**：「来源」页——同一实例的 `mode: local` 初始状态：GitHub 源已关闭，本地收件目录「运行中」。
-> **Figure**: the Sources tab — the same `mode: local` instance at first run: the GitHub source is off and the local inbox directory is running.
+> **图**：装好后在 DeepSeek Harness 应用里是插件，不是第二个程序——插件管理器「已安装插件」列表中 DSH-Superagent 处于启用状态。
+> **Figure**: after install it is a plugin inside the DeepSeek Harness app, not a second program — DSH-Superagent is listed as enabled under installed plugins.
 
 ## 它是什么
 
 单个 Coding Agent 已经能干活，但工作单位仍是「一次会话」：并行推进多项工作时，人得手动切换、记住上下文。DSH-Superagent 把这类工作变成**可排队、可观察、可回贴的工单**：一个仓库或一个收件目录连续产出事件，程序层准入与语义层评估决定哪些变成工单，每条工单在独立目录、上下文隔离的 DSH 会话里执行，完成后回贴评论或开 Pull Request。
 
 它遵循官方文章里的设计：Router 只分派不干活、Worker 隔离执行、程序与模型两级过滤、订阅直通、链式召回、外部控制回路。上游已实现的机制直接复用（例如异步子任务用 Harness 自带的 `subagent`）；与上游的逐项差异和跟随方法见 [WINDOWS-DELTA.md](docs/WINDOWS-DELTA.md)。
+
+![执行页「进行中」：2 张执行中、2 张排队，另有 2 张已结束](docs/assets/readme-tickets-20261108.png)
+
+> **图**：执行页「进行中」——同一实例里 6 条真实工单：2 张执行中、2 张排队，加上「已结束」里的 2 张；每行的渠道、更新时间和状态都来自真实运行（2026-11-08，v0.4.0，`d126e03` 构建 + 本轮 locale 文案，`mode: local`，隔离临时 stateDir）。
+> **Figure**: the Execution tab, in progress — six real tickets on one instance: two executing, two queued, plus two ended; channel, update time and state all come from the actual run (2026-11-08, v0.4.0, build `d126e03` plus this round's locale copy, `mode: local`, an isolated temporary stateDir).
 
 ## 它能做什么
 
@@ -47,6 +47,11 @@ tarball、本地目录、独立 profile 与常驻服务见 [WINDOWS-SETUP.md](do
 | **运营** | 面板实时看触发/评估/执行/健康；一行运行判读对应 CLI 退出码；Watchdog 与 Router 分片按需开启 |
 | **边界** | 插件运行期不依赖 WSL/tmux/Python；执行器按设计有完整 OS 权限——这是操作者信任模型，不是沙箱 |
 
+![概览页：运行判读「正常」，过去 24 小时到达 6 / 接单 6，执行器 2/2](docs/assets/readme-overview-20261108.png)
+
+> **图**：概览页——运行判读「正常（对应 CLI 退出码 0）」，派单框、待处理工单、过去 24 小时到达/接单 6/6、执行器 2/2 与排队 2 都来自同一实例的真实运行（2026-11-08，v0.4.0，`d126e03` 构建 + 本轮 locale 文案，`mode: local`）。
+> **Figure**: the Overview tab — the run verdict reads normal (CLI exit code 0); the dispatch box, pending tickets, 6 delivered / 6 accepted in the last 24 hours, and executor 2/2 with 2 queued all come from the same real run (2026-11-08, v0.4.0, build `d126e03` plus this round's locale copy, `mode: local`).
+
 ## 第一次使用
 
 1. **接上事件源**：设置 → 来源，填仓库与 GitHub CLI（或指定本地收件目录），确认状态变成「就绪」
@@ -54,7 +59,29 @@ tarball、本地目录、独立 profile 与常驻服务见 [WINDOWS-SETUP.md](do
 3. **确认判断策略**：明确请求直接接单；含糊的消息走语义评估，必要时来问你
 4. **看执行与结果**：执行页看待处理工单，原 Thread 看回贴结果；需要介入时停止/继续
 
+![来源页：本地收件目录「运行中」，GitHub 源未安装，最近到达 6](docs/assets/readme-sources-20261108.png)
+
+> **图**：来源页——不走 GitHub 的 `mode: local`：本地收件目录「运行中」，GitHub 源未安装，最近到达 6；丢一个 `.md` 就是一个请求（2026-11-08，v0.4.0，`d126e03` 构建，隔离临时实例）。
+> **Figure**: the Sources tab in `mode: local`, no GitHub: the local inbox directory is running, the GitHub source is not installed, and 6 events arrived recently; dropping a `.md` file is the request (2026-11-08, v0.4.0, build `d126e03`, an isolated temporary instance).
+
 面板第一个标签是**介绍**；第一次打开概览还会给一张三步卡（接来源 → 派一张单 → 看回信）。Watchdog 间隔与 Router 分片在 设置 → 执行 里，默认按需开启，设计与取舍见 [`docs/012`](docs/012-watchdog.md)、[`docs/017`](docs/017-independent-layer.md)。
+
+![设置 → 执行：Watchdog 间隔 30 分钟、停滞判定 45 分钟、Router 分片 2](docs/assets/readme-watchdog-20261108.png)
+
+> **图**：设置 → 执行——执行器模型、并行工单数 2、Watchdog 间隔 30 分钟、停滞判定 45 分钟、Router 分片数 2，都是本机实际生效值（2026-11-08，v0.4.0，`d126e03` 构建，`mode: local`）。
+> **Figure**: Settings → Execution — executor model, two parallel tickets, a 30-minute Watchdog interval, a 45-minute stall threshold and two Router shards, the values actually in effect on this machine (2026-11-08, v0.4.0, build `d126e03`, `mode: local`).
+
+### 一条工单的样子
+
+![工单详情：已完成、授权详情、订阅的线程、执行环境与标识](docs/assets/readme-ticket-detail-20261108.png)
+
+> **图**：一条已完成工单的详情——授权详情（触发原文、接单理由、策略版本）、订阅的线程、展开后的执行环境（`DSH_SUPERAGENT_DELIVERY=local`、隔离目录等六项）与标识（工单 id、执行目录根）。目录里只出现 `X:\state\…`，不含用户名与本机盘符（2026-11-08，v0.4.0，`d126e03` 构建 + 本轮 locale 文案，`mode: local`）。
+> **Figure**: the detail of one completed ticket — mandate details (the original trigger, why it was accepted, the policy version), its subscribed thread, the expanded execution environment (`DSH_SUPERAGENT_DELIVERY=local`, an isolated directory and four more), and identifiers. Only `X:\state\…` paths appear, with no user name or local drive letter (2026-11-08, v0.4.0, build `d126e03` plus this round's locale copy, `mode: local`).
+
+![执行器会话最终回报：分支 agent/glossary-notes-…、提交 5a79311](docs/assets/readme-ticket-run-20261108.png)
+
+> **图**：同一条工单的执行器会话——上下文隔离的 DSH 会话跑完后回报：新增 `docs/notes/glossary.md`、分支 `agent/glossary-notes-b36e816a648e`、提交 `5a79311`（提交信息带 Signed-off-by）、工作树干净；本安装为本地交付模式，未推送、未开 PR，分支改动由人审阅合并（2026-11-08，v0.4.0，`d126e03` 构建，`mode: local`）。
+> **Figure**: the executor Session for the same ticket — the context-isolated DSH Session reports back: it added `docs/notes/glossary.md`, committed `5a79311` on branch `agent/glossary-notes-b36e816a648e` with a Signed-off-by trailer, and left a clean worktree; this install delivers locally, so nothing was pushed and no PR was opened — a person reviews and merges the branch (2026-11-08, v0.4.0, build `d126e03`, `mode: local`).
 
 ## 多实例
 
