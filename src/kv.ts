@@ -18,9 +18,12 @@ export function family<V, A extends unknown[] = [string]>(prefix: string, format
   return Object.assign((...name: A) => `${prefix}${format(...name)}` as Key<V>, { prefix })
 }
 
+export interface TicketRetryRecord { retryId: string; assignmentId: string; at: string }
+
 export const KV = {
-  /** Executor: continuation count and last length-stop sequence, per assignment. */
-  executor: { length: family<{ count: number; seq: number }, [assignment: string]>('executor-length:') },
+  /** Executor: continuation count and last length-stop sequence, per assignment; idempotent ticket retries, per ticket and caller key. */
+  executor: { length: family<{ count: number; seq: number }, [assignment: string]>('executor-length:'),
+    retry: family<TicketRetryRecord, [ticket: string, key: string]>('ticket-retry:') },
   /** Store: current database schema version. */
   store: { schema: record<number>('schema') },
   /** Settings: current revision, per-block revision, and saved settings snapshots (including the current one). */

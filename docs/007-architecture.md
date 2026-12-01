@@ -488,6 +488,7 @@ Some generic modules still refer directly to GitHub or Feishu:
 | `tests/chat-router.spec.ts` | Chat chief of staff: presets, session matching, dispatch files and bounded isolated briefs |
 | `tests/tools.spec.ts` | The Sessions' tools: what `orchestrator_read` reads for each role, and the shapes and checks of the other main Session tools |
 | `tests/runtime-concurrency.spec.ts` | Work that overlaps: Triggers during a pass, Tickets that change during deliveries and launches |
+| `tests/ticket-retry.spec.ts` | A GitHub Issue from polling through acceptance, failure, idempotent HTTP/tool retry and one result reply |
 | `tests/http.spec.ts` | The same-origin and loopback checks, the status of each kind of failure, the body limit, path parameters and queries |
 | `tests/diagnostics.spec.ts` | Allowlist diagnostic facts exclude private task content, identifiers, paths and newly added fields |
 | `tests/verification.spec.ts` | Real Git workspaces and commands verify receipt reuse, nonzero exits, source/request changes, denied commands and commit-time guards |
@@ -504,7 +505,7 @@ Some generic modules still refer directly to GitHub or Feishu:
 | `tests/deployment.spec.ts`, `tests/environment.spec.ts`, `tests/index.spec.ts` | The plugin configuration and setup, the agent's process environment, the plugin entry |
 | `tests/windows-port.spec.ts` | The Windows port of the agent environment: batch shims and the marker they carry, the commands they block, and the agent account's `GH_CONFIG_DIR` |
 | `tests/github-channel.spec.ts` | The GitHub outbound channel: delivered receipts short-circuit the marker sweep, the idempotent POST carries its marker, a deleted target reads as gone, and a progress comment is posted once and then patched with its lines |
-| `tests/red-line.spec.ts` | The product red line as regressions: the main Session's allow list carries no write/web/subagent tool, the router preset is file-locked at the DSH layer and free of web/todo/subagent rows, and the worker preset keeps the full work surface |
+| `tests/red-line.spec.ts` | The product red line as regressions: the main Session allow list is skill-only, the router preset has no shell/generic-file/job/web/todo/subagent rows, and the worker preset keeps the full work surface |
 | `tests/guard-installer.spec.ts` | The logon starter `scripts/install-guard-startup.cmd` emits: VBScript quote pairing survives parsing, and the emitting lines stay out of parenthesized blocks |
 | `tests/service-script.spec.ts` | `scripts/dsh-superagent` against fake `ps`, `tmux` and `dsh` |
 | `tests/client.spec.tsx`, `tests/navigation.spec.ts`, `tests/controls.spec.tsx` | The client plugin's registration and polling, Session navigation and route memory, the local controls, and the panel's imports, which have no cycle |
@@ -582,13 +583,13 @@ The main Session has 14 application tools:
 
 Settings saves select `policy`, `eval`, `executor`, `pause`, or `source`; the last also names its Source id. A prompt save with `preview: true` composes text without saving.
 
-The main Session also has DeepSeek Harness's `skill`, `bash`, `read`, `read_image`, `job_output`, `job_list` and `job_kill`. Avoiding code reads is a prompt rule, not a tool restriction.
+The main Session keeps only DeepSeek Harness's `skill` tool. All context reads go through the scoped `orchestrator_read` resource grammar; generic file reads, shell commands and job controls are absent from both the allow list and router preset.
 
 ### Presets and wait limits
 
-New main Sessions use `dsh-superagent-router` (`ROUTER_PRESET`). Shell commands and job waits return after 5 seconds. If the Web UI selects another preset before the first turn, `Sessions` restores this preset, or `WORKER_PRESET` for a worker.
+New main Sessions use `dsh-superagent-router` (`ROUTER_PRESET`), which has no shell, generic file or job tools. If the Web UI selects another preset before the first turn, `Sessions` restores this preset, or `WORKER_PRESET` for a worker.
 
-The `noWait` guard in `src/app/sessions.ts` refuses main-Session shell commands that invoke `sleep` at a command position, shell `timeoutMs` above 30 seconds, and `job_output` waits above 5 seconds. Reports and job results arrive automatically, so waiting only delays incoming candidates.
+The `noWait` guard in `src/app/sessions.ts` remains as defense in depth if a shell or job tool is accidentally reintroduced. It refuses main-Session shell commands that invoke `sleep`, shell `timeoutMs` above 30 seconds, and `job_output` waits above 5 seconds; it is not the primary tool boundary.
 
 Existing main Sessions on `standard` also need explicit timeouts for foreground commands and job waits; otherwise that preset's defaults hold the step for 60 and 30 seconds respectively. The host determines the current preset through `presetForSession`, falls back to the Session projection or header, and assumes `standard` if it cannot read the value.
 

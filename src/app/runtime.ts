@@ -12,7 +12,7 @@ import type {} from '@deepseek-ai/dsh-skill'
 import type {} from '@deepseek-ai/dsh-subprocess'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { Engine, key, reasonText, type EngineForSettings, type ReceiveResult, type Ticket, type Trigger } from '../core/index.ts'
+import { Engine, key, latestAssignment, reasonText, type EngineForSettings, type ReceiveResult, type Ticket, type Trigger } from '../core/index.ts'
 import { allowedSender, settingsPolicy } from '../policy.ts'
 import { SourceRegistry } from '../sources/registry.ts'
 import { Commands } from '../infra/commands.ts'
@@ -37,6 +37,7 @@ import { TextCache } from './cache.ts'
 import { Effects } from './effects.ts'
 import { Prompts } from './prompts.ts'
 import { registerHttp, type HttpHost } from './http.ts'
+import { RETRY_KEY_PATTERN } from './api.ts'
 import type { LinkTarget } from './views/records.ts'
 import { candidateCard, repliedTo, sourceLink, type LinkHost } from './links.ts'
 import { eventNotice, followupNotice } from './notices.ts'
@@ -276,6 +277,7 @@ export class Runtime extends Service implements SourceHost {
         get setupProblem() { return setup.problem }, problemFor: instance => setup.problemFor(instance),
         get feishuProblem() { return setup.feishuProblem }, receive: trigger => passes.receive(trigger) }
       this.toolHost = { context: ctx, engine, store, prompts, sessions, settings: this.settings, assessor, resources, commandGate: this.commandGate, verification,
+        retryTicket: (ticketId, retryKey) => this.retryTicket(ticketId, retryKey),
         get github() { return runtime.context({ kind: 'github', health: ['github'] }) },
         requestPass: () => { passes.request() }, sendReplies: () => outbox.sent(),
         quietly: run => { this.quiet++; try { return run() } finally { this.quiet-- } } }
@@ -393,6 +395,21 @@ export class Runtime extends Service implements SourceHost {
   }
   checkSetup(): void { this.setup.check() }
   receive(trigger: Trigger): ReceiveResult { return this.passes.receive(trigger) }
+  retryTicket(ticketId: string, retryKey?: string): { ticket: Ticket; retryId: string; assignmentId: string; reused: boolean } {
+    if (retryKey !== undefined && !RETRY_KEY_PATTERN.test(retryKey)) throw new Error('Invalid retry idempotency key')
+    if (retryKey !== undefined) {
+      const previous = this.store.get(KV.executor.retry(ticketId, retryKey))
+      const ticket = this.store.tickets.get(ticketId)
+      if (previous && ticket) return { ticket, retryId: previous.retryId, assignmentId: previous.assignmentId, reused: true }
+    }
+    return this.store.atomic(() => {
+      const ticket = this.engine.retryTicket(ticketId)
+      const assignment = latestAssignment(ticket)!
+      const retryId = key('ticket-retry', ticketId, assignment.id)
+      if (retryKey !== undefined) this.store.set(KV.executor.retry(ticketId, retryKey), { retryId, assignmentId: assignment.id, at: new Date().toISOString() })
+      return { ticket, retryId, assignmentId: assignment.id, reused: false }
+    })
+  }
   idle(): Promise<void> { return this.passes.idle() }
   pump(): Promise<boolean> { return this.passes.pump() }
   sendReplies(): Promise<void> { return this.outbox.sent() }
@@ -602,6 +619,7 @@ export class Runtime extends Service implements SourceHost {
     const runtime = this
     const { store, sources, prompts, sessions, settings, engine, executor, health, machine, masterId, ready, sourceLinks, setup, passes } = this
     return { store, sources, prompts, sessions, settings, engine, executor, health, machine, masterId, ready, sourceLinks,
+      retryTicket: (ticketId, retryKey) => this.retryTicket(ticketId, retryKey),
       get deployment() { return setup.deployment },
       get setupProblem() { return setup.problem }, get feishuProblem() { return setup.feishuProblem },
       configured: () => setup.configured(), links: () => runtime.links(), ticketEnvironment: ticket => runtime.ticketEnvironment(ticket),

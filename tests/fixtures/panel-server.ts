@@ -353,7 +353,8 @@ const ROUTES: { [K in keyof Api]: Route<K> } = {
 
     const ticket = ticketOf(params.id)
     if (!ticket) return refuse(404, 'Ticket not found')
-    return ticket.actions.retry ? { retried: true } : refuse(400, 'Only an open ticket can be retried, and only when its worker last reported failed or blocked and no person has sent a message since, or when delivering an Input to its worker failed',
+    return ticket.actions.retry ? { retried: true, retry_id: `retry-${params.id}`, assignment_id: `assignment-${params.id}`, reused: false }
+      : refuse(400, 'Only an open ticket can be retried, and only when its worker last reported failed or blocked and no person has sent a message since, or when delivering an Input to its worker failed',
       { code: 'notRetryable', values: {} })
   } },
   'POST tickets/:id/stop': { answer: ({ params }) => {

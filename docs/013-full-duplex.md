@@ -6,12 +6,12 @@
 
 | 文章 | DSH / 本 bundle 的对应物 | 位置 |
 |---|---|---|
-| 异步 `run()` 立即返回 Started | shell 工具带**前台上限**（5 秒），超过即转入后台作业并立即返回 | `cordis.patch.yml` 两个 preset：`timeoutMs: 5000, maxTimeoutMs: 5000` |
-| 后台完成后作为新事件投递 | 作业结束以事件回到 Session；`job_output` / `job_list` 取回结果 | 同一 preset：`tool-jobs` `waitTimeoutMs: 5000, maxWaitTimeoutMs: 5000` |
-| 主动终止过长命令 | `job_kill` | 同上（router preset 的允许名单也包含 job 工具） |
-| 前台对话不被阻塞 | Router Session 只做交互与分派，命令同样 5 秒转后台；`noWait` 守卫还会对"想等 30 秒以上"的调用给出提示 | `src/app/sessions.ts` `noWait`、两个 preset |
+| 异步 `run()` 立即返回 Started | shell 工具带**前台上限**（5 秒），超过即转入后台作业并立即返回 | `cordis.patch.yml` worker preset：`timeoutMs: 5000, maxTimeoutMs: 5000` |
+| 后台完成后作为新事件投递 | 作业结束以事件回到 worker Session；`job_output` / `job_list` 取回结果 | worker preset：`tool-jobs` `waitTimeoutMs: 5000, maxWaitTimeoutMs: 5000` |
+| 主动终止过长命令 | `job_kill` | worker preset；router 没有 job 工具 |
+| 前台对话不被阻塞 | Router 不做命令执行；`noWait` 仅作为 shell/job 工具被误 reintroduce 时的纵深防御 | `src/app/sessions.ts` `noWait`、router allow list |
 
-**结论：命令侧（含 Router）已符合 §4.1，并且已经不是"未默认开启"状态**——bundle 显式把两个 preset 的前台预算压到 5 秒。这一点有契约测试锁定：`tests/bundle-patch.spec.ts` 断言 worker 与 router 的 `bash-sandbox`/`pwsh-sandbox`/`tool-jobs` 配置一致且为 5000；`docs/003-execution.md` 也写明了行为。
+**结论：worker 命令侧已符合 §4.1，并且已经不是"未默认开启"状态**——bundle 显式把 worker preset 的前台预算压到 5 秒。Router 不再持有 shell/job 工具，因此不参与命令侧全双工；`tests/bundle-patch.spec.ts` 同时锁定 worker 的 5000ms 配置和 router 的工具缺席。
 
 ## 2. 两个真实缺口（如实记录）
 
@@ -23,20 +23,20 @@
 
 ### 2.2 空白托管 Session 的 `standard` 窗口
 
-dsh-superagent 会在首轮前恢复 `dsh-superagent-router` preset；但在那之前，若有人在面板里开空白托管 Session 并发消息，它跑的是 `standard` preset（前台 60 秒、作业等待 30 秒）。`noWait` 守卫在这种状态下会给出提示（"pass timeoutMs of at most 30000, or run_in_background"），但**不是硬限制**。
+dsh-superagent 会在首轮前恢复 `dsh-superagent-router` preset；但在那之前，若有人在面板里开空白托管 Session 并发消息，它跑的是 `standard` preset。主 Session 的 skill-only allow list 仍会掩盖 shell/job 工具；`noWait` 守卫只是在限制意外失效时给出提示，不是主要边界。
 
 **决定**：保持现状并记录。这是"用户绕过面板入口"的边缘路径；硬性收紧需要改 DSH 的 preset 默认值，属于上游范围。
 
 ## 3. 这一版改动
 
-- `tests/bundle-patch.spec.ts`：把 router preset 的 5 秒预算从"与 worker 相等"升级为**显式断言**（`toEqual([{ timeoutMs: 5000, maxTimeoutMs: 5000 }])` 等），使 §4.1 的配置被单独锁定——上游若改动任一 preset 的预算，测试立刻失败。
+- `tests/bundle-patch.spec.ts`：锁定 worker preset 的 5 秒前台/作业等待预算，并断言 router preset 不含 shell、通用文件或 job 工具。
 
 ## 4. 验收（这一版）
 
 | 项 | 结果 |
 |---|---|
-| 命令侧异步是否开启 | ✅ 两个 preset 均为 5 秒前台 + 5 秒作业等待，契约测试锁定 |
-| 结果是否以事件投递 | ✅ `job_output`/`job_list` 取回，作业结束事件唤醒会话 |
-| 是否可主动终止 | ✅ `job_kill` |
+| 命令侧异步是否开启 | ✅ worker preset 为 5 秒前台 + 5 秒作业等待，契约测试锁定 |
+| 结果是否以事件投递 | ✅ worker 的 `job_output`/`job_list` 取回，作业结束事件唤醒会话 |
+| 是否可主动终止 | ✅ worker 的 `job_kill` |
 | 子任务是否异步 | ❌ 上游 `tool-subagent` 未提供后台模式（§2.1） |
-| Router 是否不被阻塞 | ✅ 同一 5 秒预算；边缘路径见 §2.2 |
+| Router 是否不被阻塞 | ✅ Router 无 shell/job 工具；边缘路径由 skill-only allow list 收紧 |

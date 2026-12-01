@@ -13,6 +13,9 @@ pnpm release:check
 `--skip-tests` 只跑结构检查（几十秒）；`--skip-online` 跳过 GitHub 部分（离线用）。任一跳过都会把结论标成
 `NOT VERIFIED`（exit 2），不会打印 READY TO PUBLISH。旧写法 `-SkipTests` / `-SkipOnline` 仍被接受。
 
+Tag 发布工作流在版本校验后、`npm publish` 前会再次执行 `pnpm typecheck`、`pnpm build`、`git diff --exit-code -- lib`
+和 `pnpm vitest run`；任一步失败都不会发布。在线 Release 资产核对仍在发布后执行，避免与“资产尚未存在”形成循环依赖。
+
 
 > 发布前逐项打勾；任一项不过就不发。每项都写明"用什么命令/看什么"。
 

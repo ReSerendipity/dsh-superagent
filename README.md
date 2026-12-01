@@ -87,6 +87,7 @@ tarball、本地目录、独立 profile 与常驻服务见 [WINDOWS-SETUP.md](do
 | **运营** | 面板实时看触发/评估/执行/健康；一行运行判读对应 CLI 退出码；Watchdog 与 Router 分片按需开启 |
 | **总管模式（可选）** | 设置 → 总管模式：新建主对话只保留派发/只读工具，任务**强制**派给独立会话的执行器，避免上下文混在一个窗口里；右侧栏「总管任务」标签实时列出派出的工单（搜索、筛选、右键停止/重试、跳回发起派发的主对话），工单结束自动回投简报。可再配置**团队角色**：派单时指定具名角色，角色指令进入该 worker 的系统提示词、角色模型播种该会话，右栏卡片带角色徽标。默认关闭，详见 [`docs/027`](docs/027-chat-router.md) |
 | **边界** | 插件运行期不依赖 WSL/tmux/Python；执行器按设计有完整 OS 权限——这是操作者信任模型，不是沙箱 |
+| **重试幂等** | 失败/阻塞或输入投递失败的工单可重试；`POST tickets/:id/retry` 支持 `Idempotency-Key`，主 Session 工具支持 `retry_key`，同一键重复请求不会多建 Assignment |
 
 ![概览页：运行判读「正常」，过去 24 小时到达 6 / 接单 6，执行器 2/2](https://gcore.jsdelivr.net/gh/ReSerendipity/dsh-superagent@main/docs/assets/readme-overview-20261108.png)
 
@@ -144,8 +145,6 @@ It is built on the [deepseek-ai/dsh-superagent-prototype](https://github.com/dee
 
 **First use.** Pick a route first: **Mode B (`github`, default)** needs a dedicated agent account and a signed-in `gh` on the machine (the dispatching account must differ from the agent account); **Mode A (`mode: local`)** needs neither — drop `.md` files into the inbox directory to open tickets, delivered as a local commit on the ticket branch plus a reply file, merged by a person ([`docs/026`](docs/026-local-delivery.md)). Mode A keeps two deliberately unautomated gates: the GitHub Source must be `disabled: true` (otherwise health stays at `github: starting`) and the inbox admission list must be non-empty (add a `local` row, otherwise dropped files are judged `not_a_member` and archived without a reply). Then: Settings → Sources until each source reads ready; Settings → Eval to list who may dispatch; the Execution tab to watch tickets and reply posts; pause/resume whenever you need to intervene. The `dsh-superagent 执行器` / `dsh-superagent 主 Session` entries in the mode picker are presets for the plugin's two session roles — pick **Standard** for ordinary chats; preset rows have no hide setting, and both presets are functionally required.
 
-**First use.** Pick a route first: **Mode B (`github`, default)** needs a dedicated agent account and a signed-in `gh` on the machine (the dispatching account must differ from the agent account); **Mode A (`mode: local`)** needs neither — drop `.md` files into the inbox directory to open tickets, delivered as a local commit on the ticket branch plus a reply file, merged by a person ([`docs/026`](docs/026-local-delivery.md)). Mode A keeps two deliberately unautomated gates: the GitHub Source must be `disabled: true` (otherwise health stays at `github: starting`) and the inbox admission list must be non-empty (add a `local` row, otherwise dropped files are judged `not_a_member` and archived without a reply). Then: Settings → Sources until each source reads ready; Settings → Eval to list who may dispatch; the Execution tab to watch tickets and reply posts; pause/resume whenever you need to intervene. The `dsh-superagent 执行器` / `dsh-superagent 主 Session` entries in the mode picker are presets for the plugin's two session roles — pick **Standard** for ordinary chats; preset rows have no hide setting, and both presets are functionally required.
-
 ## 文档索引
 
 | 文档 | 内容 |
@@ -179,6 +178,7 @@ It is built on the [deepseek-ai/dsh-superagent-prototype](https://github.com/dee
 | [`docs/027`](docs/027-chat-router.md) | 主对话总管模式：工具剥夺、强制派发、独立会话与上下文隔离（可选功能，默认关闭） |
 | [`docs/028`](docs/028-platform-support.md) | 平台支持矩阵与差异台账（支持等级、平台差异、证据索引；唯一权威） |
 | [`docs/029`](docs/029-manual-verification.md) | POSIX 服务启动器真机验证清单（待执行，不是验证结果） |
+| [`docs/030`](docs/030-integration-extension.md) | 接入与扩展：目录分层、关键入口、构建/运行/测试、Source 扩展、重试幂等 |
 
 ## 常见问题
 
@@ -207,9 +207,15 @@ It is built on the [deepseek-ai/dsh-superagent-prototype](https://github.com/dee
 src/             插件本体（TypeScript）：来源、核心、执行器、面板服务
 locale/          面板与插件页的显示名、描述（中英）
 prompts/         提示词段落
-docs/            编号设计文档（当前保留 000–015、017、019、020、026–029）与 Windows 操作说明
+docs/            编号设计文档（当前保留 000–015、017、019、020、026–030）与 Windows 操作说明
 scripts/         启动/停止/状态脚本
 tests/           单元与面板测试（文档与代码一致性也在其中）
+lib/             构建产物（package main 出口，随包分发，安装时无需构建）
+skills/          两个可选技能包（dsh-superagent-github / dsh-superagent-feishu）
+examples/        可复制的 profile cordis.patch.yml 示例（随包分发）
+schema/          declarative-settings.schema.json（声明式设置校验）
+cordis.patch.yml profile 级 bundle patch：stateDir / port / sources 等覆盖项
+version.json     版本号记录
 ```
 
 ## 开发与发布

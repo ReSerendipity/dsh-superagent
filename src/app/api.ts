@@ -13,6 +13,7 @@ import type { ChatRouterTasksView, TicketListView } from './views/tickets.ts'
 
 export const TICKET_FILTERS = ['open', 'person', 'working', 'idle', 'ended'] as const
 export const THREAD_FILTERS = ['subscribed', 'evaluating', 'recent', 'all'] as const
+export const RETRY_KEY_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$/
 export type TicketFilter = typeof TICKET_FILTERS[number]
 export type ThreadFilter = typeof THREAD_FILTERS[number]
 interface Paged { offset?: number; limit?: number }
@@ -38,7 +39,7 @@ export interface Api {
   'GET team/board': { response: TeamBoardView }
   'GET tickets/:id': { response: TicketPageView }
   'POST tickets': { body: { title: string; body?: string }; response: { file: string; inbox: string } }
-  'POST tickets/:id/retry': { response: { retried: true } }
+  'POST tickets/:id/retry': { response: { retried: true; retry_id: string; assignment_id: string; reused: boolean } }
   'POST tickets/:id/stop': { response: { stopped: true } }
   'POST executor/pause': { body: { paused: boolean }; response: { paused: boolean } }
   'PUT settings/:block': { body: { value: unknown; revision: number }; response: { revision: number; restarting: boolean } }

@@ -5,7 +5,7 @@
 // cannot quietly lose either. The built `lib` is checked the same way because an install route can lose it silently: a
 // plugin installed as a linked directory is given no dependencies, so anything left outside the bundle fails to load.
 import { execFileSync } from 'node:child_process'
-import { readdirSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { builtinModules } from 'node:module'
 import { join } from 'node:path'
 import { expect, it } from 'vitest'
@@ -32,7 +32,7 @@ export function scanCredentials(text: string): string[] {
 /** Every tracked file that is not a known binary, so the scan covers src/, prompts/, docs/, scripts/, lib/ and locale/. */
 export function trackedTextFiles(): string[] {
   return execFileSync('git', ['-C', ROOT, 'ls-files', '-z'], { encoding: 'utf8' })
-    .split('\0').filter(Boolean).filter(file => !BINARY.test(file))
+    .split('\0').filter(Boolean).filter(file => existsSync(join(ROOT, file)) && !BINARY.test(file))
 }
 
 it('keeps the upstream attribution visible in every place a reader looks', () => {
@@ -104,6 +104,17 @@ it('never trades in a credential', () => {
   const offenders = files.flatMap(file => scanCredentials(readFileSync(join(ROOT, file), 'utf8'))
     .map(name => `${file}: ${name}`))
   expect(offenders).toEqual([])
+})
+
+it('gates tag publishing on typecheck, a fresh build, lib drift and the full test suite', () => {
+  const workflow = read('.github/workflows/publish.yml')
+  const publish = workflow.indexOf('run: npm publish --provenance')
+  expect(publish).toBeGreaterThan(-1)
+  for (const command of ['pnpm typecheck', 'pnpm build', 'git diff --exit-code -- lib', 'pnpm vitest run']) {
+    const at = workflow.indexOf(command)
+    expect(at, command).toBeGreaterThan(-1)
+    expect(at, command).toBeLessThan(publish)
+  }
 })
 
 it('the credential scanner catches a planted token, so it is not passing by blindness', () => {
