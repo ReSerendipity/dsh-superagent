@@ -220,7 +220,7 @@ version.json     版本号记录
 
 ## 开发与发布
 
-- 开发与提交约定见 [CONTRIBUTING.md](CONTRIBUTING.md)；本地跑 `pnpm typecheck` 与 `pnpm vitest run`。
+- 开发与提交约定见 [CONTRIBUTING.md](CONTRIBUTING.md)；本地跑 `pnpm typecheck` 与 `pnpm vitest run`。`pnpm clean` 会把构建缓存和 `node_modules` 移到用户目录备份；先用 `pnpm clean -- --dry-run` 预览，并用 `pnpm test:clean` 验证清理器。
 - 发布前跑 `pnpm release:check`（逐项 PASS/FAIL，失败退出码非 0）；在线两项核对 `releases/tags/v<版本>` 的资产与本地打出的 `.tgz` digest——改过打包内容（`package.json`、`files`）之后对已发布版本必然不一致，这是预期的「不要用旧资产冒充新构建」，新版本要等新 tag 与新资产。细则见 [`docs/020`](docs/020-release-checklist.md)，视频脚本见 [`docs/019`](docs/019-video-script.md)。
 - 变更历史见 [CHANGELOG](CHANGELOG.md)。
 

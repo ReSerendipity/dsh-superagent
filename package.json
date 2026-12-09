@@ -55,6 +55,8 @@
     "manifestVersion": 1
   },
   "scripts": {
+    "clean": "node scripts/clean-build-artifacts.mjs --categories C,D,E,F",
+    "test:clean": "node --test scripts/clean-build-artifacts.test.mjs",
     "build": "tsdown",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
