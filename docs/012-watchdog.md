@@ -40,9 +40,9 @@
 `watchdogDigest(snapshot, interval)` 是一段确定性文本，四段结构：
 
 1. **身份**：你是外部控制回路，不是 Router——不接活、不回复人、不改工单。
-2. **现状**：执行器负载、每个未关工单的 Assignment 状态与"安静了多久"、所有非 ready 的 part 及其 detail。
-3. **判断顺序**：① 基础设施故障是偶发还是配置问题（配置问题只报告，不绕过）；② 工单是否"在跑但没进展"（读它的 Session，决定 retry 还是 stop）；③ 是否偏离原始请求（说明，由人决定）。
-4. **行动方式与静默规则**：管理 API + header；健康时保持安静；已报告过的不重复。
+2. **现状**：执行器负载、每个未关工单的 Assignment 状态与"安静了多久"、有子agent的工单下每个子agent的状态/最后工具/停滞标记、所有非 ready 的 part 及其 detail。
+3. **判断顺序**：① 基础设施故障是偶发还是配置问题（配置问题只报告，不绕过）；② 工单是否"在跑但没进展"（读它的 Session，决定 retry 还是 stop）；③ 子agent 是否在 worker 仍运行时越过停滞阈值（读它和 worker 的 Session，等待人或长命令不算卡住，卡住只报告不重派）；④ 是否偏离原始请求（说明，由人决定）。
+4. **行动方式与静默规则**：管理 API + header（含只读的 `GET monitor`）；健康时保持安静；已报告过的不重复。
 
 它是**纯函数**（`WatchdogSnapshot` → string），因此可以在测试里逐字断言——这就是 `tests/watchdog.spec.ts` 做的事。
 
@@ -60,6 +60,7 @@
 | **停滞识别** | 有 running/queued Assignment 且 `updatedAt` 超过 `watchdogStallMinutes` 未变 → 该工单标 `STALLED`，即使状态看起来"在跑" | `watchdogStallMinutes`（默认 45） |
 | **健康时零唤醒** | 无变化、无异常 part、无新停滞、无指令变化 → digest 返回空串，循环不投递（不消耗模型回合） | 自动 |
 | **常驻指令通道** | 操作者的自然语言指引随 digest 下发；改配置即改行为（对应文章"通过自然语言指示修改系统行为"） | `watchdogGuidance` |
+| **子agent可见性** | `src/app/monitor.ts` 把 `agent/created`、`session/event`、`agent/status`、`agent/error`、`agent/disposed` 折叠成「工单 → worker → 子agent」树，面板「监控」页读取；digest 只列有子agent的工单，每个最多 5 个，越过阈值标 `STALLED`。子agent 出现的状态/工具/停滞变化算新闻，安静分钟数单独推进不算 | 自动 |
 
 实测（1 分钟间隔）：启动后最初两次 digest（健康项从 `starting` 跃迁到 `ready`）之后进入静默；随后 2.1 分钟内**再投递 1 次**。
 

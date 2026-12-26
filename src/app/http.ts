@@ -23,6 +23,8 @@ import type { DshExecutor } from '../executor/dsh.ts'
 import type { Health } from '../sources/host.ts'
 import type { SourceRegistry } from '../sources/registry.ts'
 import type { Sessions } from './sessions.ts'
+import type { MonitorView } from './monitor.ts'
+import type { ScreenWallView } from './screen.ts'
 import type { Store } from './store.ts'
 import type { TextCache } from './cache.ts'
 import type { LinkTarget, ViewHost } from './views/records.ts'
@@ -43,6 +45,10 @@ export interface HttpHost {
   readonly sources: SourceRegistry
   readonly prompts: Pick<Prompts, 'current' | 'version' | 'history' | 'preview' | 'save' | 'defaultChanged'>
   readonly sessions: Pick<Sessions, 'status' | 'notify' | 'delivery'>
+  /** The live worker/subagent activity; the route only reads it. */
+  readonly monitor: { view(now?: number): MonitorView }
+  /** The optional screen wall; a view starts a throttled capture, so this route is the panel's opt-in. */
+  readonly screen: { view(now?: number): ScreenWallView }
   readonly settings: Pick<Settings, 'view' | 'save' | 'pause' | 'sync' | 'refreshLabels'>
   readonly engine: EngineForPeople
   retryTicket(ticketId: string, retryKey?: string): { ticket: Ticket; retryId: string; assignmentId: string; reused: boolean }
@@ -166,6 +172,8 @@ function routes(runtime: HttpHost): Routes {
   return {
     'GET tickets/:id/diagnostic': ({ params }) => ticketDiagnostic(store.tickets.get(ticket(params.id))!),
     'GET state': () => stateView(runtime),
+    'GET monitor': () => runtime.monitor.view(),
+    'GET monitor/screen': () => runtime.screen.view(),
     'GET overview': () => overview(views(runtime), runtime.health, policyVersion(store.settings()),
       executorLoad(store, runtime.executor.activeCount()), runtime.setupProblem ?? runtime.feishuProblem),
     'GET search': ({ query }) => search(views(runtime), query.q ?? '', runtime.sourceLinks),

@@ -13,6 +13,8 @@ import type { Ticket } from '../core/index.ts'
 export interface WatchdogSnapshot {
   /** Open Tickets with their Assignment states, oldest activity first. */
   tickets: readonly { id: string; title: string; states: readonly string[]; quietMinutes: number; stalled: boolean }[]
+  /** Open Tickets' subagents, only for Tickets that have any; deep or old trees are capped in the digest. */
+  agents?: readonly { ticketId: string; title: string; subagents: readonly { id: string; status: string; quietMinutes: number; tool?: string; stalled: boolean }[] }[]
   /** Executor load at the moment of the digest. */
   running: number
   queued: number
@@ -51,6 +53,14 @@ export function watchdogDigest(snapshot: WatchdogSnapshot, intervalMinutes: numb
       lines.push(`  - ${ticket.id} "${ticket.title}" — ${states}, quiet for ${minutes(ticket.quietMinutes)}${ticket.stalled ? ', STALLED' : ''}`)
     }
   }
+  if (snapshot.agents?.length) {
+    lines.push('- Subagents of open Tickets:')
+    for (const worker of snapshot.agents) {
+      const shown = worker.subagents.slice(0, 5).map(agent => `${agent.id} — ${agent.status}${agent.tool ? ` on ${agent.tool}` : ''}, quiet for ${minutes(agent.quietMinutes)}${agent.stalled ? ', STALLED' : ''}`)
+      const more = worker.subagents.length > 5 ? `, +${worker.subagents.length - 5} more` : ''
+      lines.push(`  - ${worker.ticketId} "${worker.title}": ${shown.join('; ')}${more}`)
+    }
+  }
   if (snapshot.problems.length === 0) {
     lines.push('- Every health part is ready.')
   } else {
@@ -68,10 +78,12 @@ export function watchdogDigest(snapshot: WatchdogSnapshot, intervalMinutes: numb
   lines.push('   configuration problem is reported, never worked around by editing code.')
   lines.push('2. A Ticket whose Assignment states and quiet time suggest no real progress: read its Session, decide whether it')
   lines.push('   is working or stuck, and either unblock it (retry) or stop it and say why.')
-  lines.push('3. A Ticket drifting from the goal in its request: say so plainly; the person decides.')
+  lines.push('3. A subagent quiet past the stall threshold while its worker is still running: read its Session and the worker\'s;')
+  lines.push('   a subagent waiting on a person or a long command is not stuck, and a stuck one is reported, not respawned.')
+  lines.push('4. A Ticket drifting from the goal in its request: say so plainly; the person decides.')
   lines.push('')
   lines.push(`Act through the local management API, which needs the header x-orchestrator-request: 1: ${snapshot.apiBase}`)
-  lines.push('(`GET state`, `GET sources`, `POST tickets/<id>/retry`, `POST tickets/<id>/stop`, `POST executor/pause`.)')
+  lines.push('(`GET state`, `GET sources`, `GET monitor`, `POST tickets/<id>/retry`, `POST tickets/<id>/stop`, `POST executor/pause`.)')
   lines.push('')
   lines.push('Stay quiet when everything is healthy: no progress report, no summary, no "all clear". If you act or find something a')
   lines.push('person must know, say it in two sentences and name the Ticket or part. Never repeat a report already made.')
@@ -162,7 +174,12 @@ export function watchdogChanged(previous: WatchdogSnapshot | undefined, next: Wa
   if (key(previous.problems) !== key(next.problems)) return true
   // A Ticket that just became stalled is news; one that was already stalled and is still stalled is not.
   const before = new Set(previous.tickets.filter(ticket => ticket.stalled).map(ticket => ticket.id))
-  return next.tickets.some(ticket => ticket.stalled && !before.has(ticket.id))
+  if (next.tickets.some(ticket => ticket.stalled && !before.has(ticket.id))) return true
+  // A subagent appearing, moving between running and idle, or becoming stalled is news; its quiet minutes alone are not,
+  // since they advance every tick and would wake the model without anything having happened.
+  const agentKey = (agents: WatchdogSnapshot['agents']) => (agents ?? [])
+    .map(worker => `${worker.ticketId}:${worker.subagents.map(agent => `${agent.id}:${agent.status}:${agent.stalled ? 1 : 0}`).join(',')}`).join('|')
+  return agentKey(previous.agents) !== agentKey(next.agents)
 }
 
 /** True when a digest has something to say: a change, an unhealthy part, a stall, or operator guidance. */

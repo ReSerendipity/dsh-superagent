@@ -10,6 +10,8 @@ import type { SourceStatusView } from './views/sources.ts'
 import type { DecisionListView, SearchView, ThreadDetailView, ThreadListView } from './views/threads.ts'
 import type { TeamBoardView } from './views/team.ts'
 import type { ChatRouterTasksView, TicketListView } from './views/tickets.ts'
+import type { MonitorView } from './monitor.ts'
+import type { ScreenWallView } from './screen.ts'
 
 export const TICKET_FILTERS = ['open', 'person', 'working', 'idle', 'ended'] as const
 export const THREAD_FILTERS = ['subscribed', 'evaluating', 'recent', 'all'] as const
@@ -23,6 +25,8 @@ type Delivery = 'injected' | 'pending'
 export interface Api {
   'GET tickets/:id/diagnostic': { response: TicketDiagnostic }
   'GET state': { response: StateView }
+  'GET monitor': { response: MonitorView }
+  'GET monitor/screen': { response: ScreenWallView }
   'GET overview': { response: OverviewView }
   'GET search': { query: { q: string }; response: SearchView }
   'GET sources': { response: SourceStatusView[] }

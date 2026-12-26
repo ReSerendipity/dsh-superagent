@@ -12,11 +12,12 @@ Opening the panel answers three questions, in this order:
 
 ## Tabs
 
-The tabs follow the workflow: **Overview**, **Source**, **Trigger**, **Eval**, **Execution**, and **Settings**. Until repository and account setup succeeds, Overview shows what is missing and links to the relevant setting.
+The tabs follow the workflow: **Overview**, **Monitor**, **Team**, **Source**, **Trigger**, **Eval**, **Execution**, and **Settings**. Until repository and account setup succeeds, Overview shows what is missing and links to the relevant setting.
 
 | Tab | Shows |
 | --- | --- |
 | Overview | Tickets needing action, system problems, activity counts for the last 24 hours, and Executor load. Each block links to its detailed page. On a browser that has not dismissed it, the page opens with a three-step card - connect a Source, hand over one ticket, read the reply back - which is a card and not a dialog, so nothing below it is unreachable |
+| Monitor | Each live worker Session and the subagents it spawned, grouped by Ticket: status, last tool and arguments, last assistant line, turn and tool counts, and how long it has been quiet. Read-only; refreshed every five seconds, slower in a hidden tab. An optional screen wall captures the local desktop only while it is switched on (Windows captures each display separately), keeps frames in memory, and never uploads them |
 | Source | Source state, setup problems and non-zero counts. Filtered Triggers and dropped messages cover the same 24-hour window as Overview |
 | Trigger | Threads filtered by Subscribed, Evaluating, New Triggers in 24 h, or All Threads. Each Thread shows its Triggers newest first, Decisions and Subscriptions |
 | Eval | Decisions with their reason and matched rules |

@@ -12,7 +12,7 @@ import type {} from '@deepseek-ai/dsh-skill'
 import type {} from '@deepseek-ai/dsh-subprocess'
 import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
-import { Engine, key, latestAssignment, reasonText, type EngineForSettings, type ReceiveResult, type Ticket, type Trigger } from '../core/index.ts'
+import { Engine, key, latestAssignment, liveTicket, reasonText, type EngineForSettings, type ReceiveResult, type Ticket, type Trigger } from '../core/index.ts'
 import { allowedSender, settingsPolicy } from '../policy.ts'
 import { SourceRegistry } from '../sources/registry.ts'
 import { Commands } from '../infra/commands.ts'
@@ -53,6 +53,8 @@ import { until } from '../executor/background.ts'
 import { feishuSettings } from '../sources/feishu.ts'
 import { health, type Health, type SourceContext, type SourceHost } from '../sources/host.ts'
 import { Sessions } from './sessions.ts'
+import { Monitor } from './monitor.ts'
+import { ScreenWall } from './screen.ts'
 import { Settings } from './settings.ts'
 import { instancesOf, type Settings as SettingsValue, type SettingsSave } from '../policy.ts'
 import { declarativeFileNames, loadDeclarative, resolveDeclarativePath } from './config-file.ts'
@@ -102,6 +104,10 @@ export class Runtime extends Service implements SourceHost {
   readonly sources: SourceRegistry
   readonly commands: Commands
   readonly sessions: Sessions
+  /** The live worker/subagent activity the panel reads; it only observes, and holds no Session of its own. */
+  readonly monitor: Monitor
+  /** The optional screen wall: captured only when the panel asks, kept in memory, and independent of Watchdog. */
+  readonly screen: ScreenWall
   readonly settings: Settings
   readonly executor: DshExecutor
   readonly assessor: MasterAssessor
@@ -219,6 +225,13 @@ export class Runtime extends Service implements SourceHost {
         closing: () => this.closing(), environment,
         tools: (agent, ticket) => ticket ? executorTools(this.toolHost, ticket) : mainTools(this.toolHost, agent),
         chatRouter })
+      // The panel's live view of worker Sessions and their subagents. A Ticket the store dropped is not shown; a live
+      // one gets its title from the same store the rest of the panel reads.
+      this.monitor = new Monitor({ context: ctx, ticket: id => {
+        const ticket = store.tickets.get(id)
+        return ticket ? { title: ticket.title, open: liveTicket(ticket) } : undefined
+      } })
+      this.screen = new ScreenWall()
       const policyChanged: EngineForSettings['policyChanged'] = (from, to, effects) => { this.engine.policyChanged(from, to, effects) }
       this.settings = new Settings({ store, sources, engine: { policyChanged }, health: board, context: ctx, lifetime: this.lifetime, sessions,
         sourceHost: this, setup, requestPass: () => { this.passes.request() }, declarative: this.declarative })
@@ -425,6 +438,7 @@ export class Runtime extends Service implements SourceHost {
       return
     }
     this.sessions.install()
+    this.monitor.install()
     this.executor.install()
     await this.sessions.ensure(this.masterId, this.machine.stateDir, 'dsh-superagent orchestrator', 'orchestrator')
     this.reportRouterHealth()
@@ -564,8 +578,21 @@ export class Runtime extends Service implements SourceHost {
     }))
     const stalled = stalledIds(tickets, this.store.settings().executor.watchdogStallMinutes)
     for (const ticket of tickets) ticket.stalled = stalled.has(ticket.id)
+    // Only Tickets with subagents, so an empty tree adds no line and no "everything is quiet" noise.
+    const agents = this.monitor.view(now).workers.filter(worker => worker.open && worker.subagents.length > 0).map(worker => ({
+      ticketId: worker.ticketId,
+      title: worker.title,
+      subagents: worker.subagents.map(agent => ({
+        id: agent.id,
+        status: agent.status,
+        quietMinutes: agent.quietMinutes,
+        tool: agent.tool,
+        stalled: agent.status === 'running' && agent.quietMinutes >= this.store.settings().executor.watchdogStallMinutes,
+      })),
+    }))
     return {
       tickets,
+      agents,
       running: tickets.reduce((sum, ticket) => sum + ticket.states.filter(state => state === 'running').length, 0),
       // The digest's queued is the executorLoad definition - waiting for a slot, not merely open - so a ticket
       // waiting for a person does not read as queue pressure the Watchdog model would intervene on.
@@ -618,7 +645,8 @@ export class Runtime extends Service implements SourceHost {
   private httpHost(): HttpHost {
     const runtime = this
     const { store, sources, prompts, sessions, settings, engine, executor, health, machine, masterId, ready, sourceLinks, setup, passes } = this
-    return { store, sources, prompts, sessions, settings, engine, executor, health, machine, masterId, ready, sourceLinks,
+    return { store, sources, prompts, sessions, settings, engine, executor, health, machine, masterId, ready, sourceLinks, monitor: this.monitor,
+      screen: this.screen,
       retryTicket: (ticketId, retryKey) => this.retryTicket(ticketId, retryKey),
       get deployment() { return setup.deployment },
       get setupProblem() { return setup.problem }, get feishuProblem() { return setup.feishuProblem },
@@ -648,6 +676,8 @@ export class Runtime extends Service implements SourceHost {
       this.watchdog?.stop()
       await this.executor.shutdown()
       this.executor.dispose()
+      this.monitor.dispose()
+      this.screen.dispose()
       this.sessions.dispose()
       for (const dispose of this.disposers.reverse()) dispose()
       await this.ctx.sessionPersistence.flush()

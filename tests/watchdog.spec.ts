@@ -1,6 +1,6 @@
 // The Watchdog digest: what the external control loop is told, and what it is asked to judge (article §6).
 import { expect, it, vi } from 'vitest'
-import { WatchdogLoop, assignmentStates, quietMinutes, stalledIds, watchdogChanged, watchdogDigest, watchdogDue, watchdogProblems } from '../src/app/watchdog.ts'
+import { WatchdogLoop, assignmentStates, quietMinutes, stalledIds, watchdogChanged, watchdogDigest, watchdogDue, watchdogProblems, type WatchdogSnapshot } from '../src/app/watchdog.ts'
 
 const snapshot = {
   tickets: [{ id: 't1', title: 'Add a Getting started section', states: ['running'], quietMinutes: 42, stalled: false }],
@@ -11,6 +11,23 @@ const snapshot = {
   apiBase: 'http://127.0.0.1:3082/orchestrator/api',
   paused: false,
 }
+
+it('reports a Ticket\'s subagents, their last tool and a stall, and wakes on a new stall but not on quiet time alone', () => {
+  const agents: NonNullable<WatchdogSnapshot['agents']> = [{ ticketId: 't1', title: 'Add a Getting started section',
+    subagents: [{ id: 'child-1', status: 'running', quietMinutes: 12, tool: 'bash', stalled: false }] }]
+  const worker = agents[0]!, sub = worker.subagents[0]!
+  const withAgents = { ...snapshot, agents }
+  expect(watchdogDigest(withAgents, 30)).toContain('child-1 — running on bash, quiet for 12 min')
+  expect(watchdogDigest(withAgents, 30)).toContain('GET monitor')
+
+  // Quiet minutes advancing every tick is not news: the same subagent, quieter, stays silent.
+  const quieter = { ...withAgents, agents: [{ ...worker, subagents: [{ ...sub, quietMinutes: 30 }] }] }
+  expect(watchdogChanged(withAgents, quieter, 45)).toBe(false)
+  // A subagent that crosses the stall threshold is news once, then stays quiet.
+  const stalled = { ...withAgents, agents: [{ ...worker, subagents: [{ ...sub, stalled: true }] }] }
+  expect(watchdogChanged(withAgents, stalled, 45)).toBe(true)
+  expect(watchdogChanged(stalled, stalled, 45)).toBe(false)
+})
 
 it('states what the system believes, with the quiet time it needs to judge progress', () => {
   const text = watchdogDigest(snapshot, 30)

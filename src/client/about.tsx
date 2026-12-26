@@ -37,7 +37,8 @@ export function AboutPage() {
         <Step index={3} title={t('tab.trigger')} body={t('aboutPageTrigger')} />
         <Step index={4} title={t('tab.eval')} body={t('aboutPageEval')} />
         <Step index={5} title={t('tab.execution')} body={t('aboutPageExecution')} />
-        <Step index={6} title={t('tab.settings')} body={t('aboutPageSettings')} />
+        <Step index={6} title={t('tab.monitor')} body={t('aboutPageMonitor')} />
+        <Step index={7} title={t('tab.settings')} body={t('aboutPageSettings')} />
       </ul>
     </Section>
 
