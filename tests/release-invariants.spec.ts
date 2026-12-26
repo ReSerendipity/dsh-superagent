@@ -13,7 +13,8 @@ import { expect, it } from 'vitest'
 const ROOT = join(import.meta.dirname, '..')
 const read = (relative: string): string => readFileSync(join(ROOT, relative), 'utf8')
 const UPSTREAM = 'deepseek-ai/dsh-superagent-prototype'
-const BUILD = 'ReSerendipity/dsh-superagent'
+const BUILD = 'jeffwu-1999/dsh-superagent'
+const ORIGINAL_DISTRIBUTION = 'ReSerendipity/dsh-superagent'
 const BINARY = /\.(png|ico|jpg|jpeg|webp|gif|zip|gz|zst|zstd|exe|dll|pak|dat|bin|pdf)$/i
 
 /** Credential shapes that must never appear in a tracked file. */
@@ -47,6 +48,8 @@ it('keeps the upstream attribution visible in every place a reader looks', () =>
   const readme = read('README.md')
   expect(readme).toContain(UPSTREAM)
   expect(readme).toContain(BUILD)
+  expect(readme).toContain(ORIGINAL_DISTRIBUTION)
+  expect(readme).toContain('https://dsh-plugin.org/')
   expect(readme).toContain('DeepSeek Harness Team')
   // The upstream disclaimer itself must survive: this is not an official DeepSeek product.
   expect(readme).toMatch(/非官方产品|not an official DeepSeek product/i)
@@ -55,6 +58,7 @@ it('keeps the upstream attribution visible in every place a reader looks', () =>
     const text = read(locale)
     expect(text, locale).toContain(UPSTREAM)
     expect(text, locale).toContain(BUILD)
+    expect(text, locale).toContain(ORIGINAL_DISTRIBUTION)
     expect(text, locale).toContain('DeepSeek Harness Team')
   }
   // The committed build output is what the plugin actually serves, so it carries the same promises.
@@ -79,7 +83,7 @@ it('points the package metadata at this repository while crediting upstream', ()
   expect(String(pkg.homepage)).toContain(BUILD)
   expect(String(pkg.description)).toMatch(/适配版|adaptation/i)
   // The install contract is the package id, scope included: a profile resolves the plugin by this name.
-  expect(pkg.name).toBe('@reserendipity/dsh-superagent')
+  expect(pkg.name).toBe('dsh-superagent-local')
 })
 
 it('has a changelog with the published version', () => {

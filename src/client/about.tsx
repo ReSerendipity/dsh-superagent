@@ -6,9 +6,9 @@ import { Hint, Section } from './widgets.tsx'
 
 const REPOSITORY = {
   upstream: 'https://github.com/deepseek-ai/dsh-superagent-prototype',
-  build: 'https://github.com/ReSerendipity/dsh-superagent',
-  delta: 'https://github.com/ReSerendipity/dsh-superagent/blob/main/docs/WINDOWS-DELTA.md',
-  issues: 'https://github.com/ReSerendipity/dsh-superagent/issues',
+  build: 'https://github.com/jeffwu-1999/dsh-superagent',
+  delta: 'https://github.com/jeffwu-1999/dsh-superagent/blob/main/docs/WINDOWS-DELTA.md',
+  issues: 'https://github.com/jeffwu-1999/dsh-superagent/issues',
 }
 
 function Step({ index, title, body }: { index: number; title: string; body: string }) {
@@ -67,11 +67,11 @@ export function AboutPage() {
         <li className="dt-row"><div className="dt-row-main"><div className="dt-att-what">{t('aboutUpstream')}</div>
           <p className="dt-row-meta">{external(REPOSITORY.upstream, 'github.com/deepseek-ai/dsh-superagent-prototype')}</p></div></li>
         <li className="dt-row"><div className="dt-row-main"><div className="dt-att-what">{t('aboutBuild')}</div>
-          <p className="dt-row-meta">{external(REPOSITORY.build, 'github.com/ReSerendipity/dsh-superagent')}</p></div></li>
+          <p className="dt-row-meta">{external(REPOSITORY.build, 'github.com/jeffwu-1999/dsh-superagent')}</p></div></li>
         <li className="dt-row"><div className="dt-row-main"><div className="dt-att-what">{t('aboutDelta')}</div>
           <p className="dt-row-meta">{external(REPOSITORY.delta, 'WINDOWS-DELTA.md')}</p></div></li>
         <li className="dt-row"><div className="dt-row-main"><div className="dt-att-what">{t('aboutIssues')}</div>
-          <p className="dt-row-meta">{external(REPOSITORY.issues, 'github.com/ReSerendipity/dsh-superagent/issues')}</p></div></li>
+          <p className="dt-row-meta">{external(REPOSITORY.issues, 'github.com/jeffwu-1999/dsh-superagent/issues')}</p></div></li>
       </ul>
     </Section>
   </>

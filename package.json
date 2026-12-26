@@ -1,16 +1,16 @@
 {
-  "name": "@reserendipity/dsh-superagent",
+  "name": "dsh-superagent-local",
   "author": {
-    "name": "ReSerendipity",
-    "url": "https://github.com/ReSerendipity"
+    "name": "jeffwu-1999",
+    "url": "https://github.com/jeffwu-1999"
   },
   "license": "MIT",
-  "version": "0.2.10",
+  "version": "0.2.11",
   "publishConfig": {
     "access": "public",
     "registry": "https://registry.npmjs.org/"
   },
-  "description": "（非官方产品）DSH-Superagent 是 DeepSeek Harness 的插件：把本机收件目录或可选的飞书群聊事件，变成在上下文隔离的 DSH 会话里执行的工单，并把完整结果原样回投原处；默认本地模式、开箱即用，不需要 GitHub 账号或 CLI；面板管触发、评估、执行与设置。可直接装进官方 DeepSeek Harness 应用（无需第二个程序）；作为官方 dsh-superagent-prototype 的跨平台发行版（非官方产品，由 Windows 适配版扩展为 Windows / macOS / Linux，适配进行中），补齐了上游未实现的 Watchdog 控制回路与 Router 分片。上游：https://github.com/deepseek-ai/dsh-superagent-prototype（MIT，Copyright (c) 2026 DeepSeek Harness Team）；本构建：https://github.com/ReSerendipity/dsh-superagent",
+  "description": "（非官方产品，本地优先社区版）DSH-Superagent 是 DeepSeek Harness 的插件：把本机收件目录或可选的飞书群聊事件，变成在上下文隔离的 DSH 会话里执行的工单，并把完整结果原样回投原处；默认本地模式、开箱即用，不需要 GitHub 账号或 CLI；面板管触发、评估、执行与设置。可直接装进官方 DeepSeek Harness 应用（无需第二个程序）；作为官方 dsh-superagent-prototype 的跨平台发行版（非官方产品，由 Windows 适配版扩展为 Windows / macOS / Linux，适配进行中），补齐了上游未实现的 Watchdog 控制回路与 Router 分片。上游：https://github.com/deepseek-ai/dsh-superagent-prototype（MIT，Copyright (c) 2026 DeepSeek Harness Team）；本社区本地优先适配版基于 ReSerendipity/dsh-superagent（https://github.com/ReSerendipity/dsh-superagent），本构建：https://github.com/jeffwu-1999/dsh-superagent",
   "type": "module",
   "main": "lib/index.js",
   "types": "lib/index.d.ts",
@@ -134,22 +134,29 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/ReSerendipity/dsh-superagent.git"
+    "url": "git+https://github.com/jeffwu-1999/dsh-superagent.git"
   },
-  "homepage": "https://github.com/ReSerendipity/dsh-superagent",
+  "homepage": "https://github.com/jeffwu-1999/dsh-superagent",
   "bugs": {
-    "url": "https://github.com/ReSerendipity/dsh-superagent/issues"
+    "url": "https://github.com/jeffwu-1999/dsh-superagent/issues"
   },
   "keywords": [
     "dsh",
     "deepseek-harness",
     "super-agent",
-    "github",
+    "dsh-plugin",
+    "local-first",
+    "multi-agent",
+    "workflow-automation",
     "windows",
     "macos",
     "linux"
   ],
   "contributors": [
+    {
+      "name": "ReSerendipity (upstream distribution)",
+      "url": "https://github.com/ReSerendipity"
+    },
     {
       "name": "DeepSeek Harness Team",
       "url": "https://github.com/deepseek-ai/dsh-superagent-prototype"

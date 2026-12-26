@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/ReSerendipity/dsh-superagent/schema/declarative-settings.schema.json",
+  "$id": "https://github.com/jeffwu-1999/dsh-superagent/schema/declarative-settings.schema.json",
   "title": "DSH-Superagent declarative settings",
   "description": "A settings file the runtime overlays on the stored settings at startup (and again on every save). Every block is optional: an omitted block keeps what the panel stored, so a file may declare only the part a team owns. `sources` and `policy` merge key by key; other blocks replace whole.",
   "type": "object",

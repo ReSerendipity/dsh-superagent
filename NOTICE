@@ -1,6 +1,21 @@
 dsh-superagent — an independent cross-platform distribution
 ============================================================
 
+Community local-first fork
+----------------------------
+
+This checkout is a fork of ReSerendipity's independently maintained distribution:
+
+    ReSerendipity/dsh-superagent
+    https://github.com/ReSerendipity/dsh-superagent
+
+The local-first changes, the independent npm package name (dsh-superagent-local) and
+the DSH Plugin Hub listing are maintained by jeffwu-1999:
+
+    https://github.com/jeffwu-1999/dsh-superagent
+
+ReSerendipity's original credits and the upstream MIT terms below remain in force.
+
 This repository is an independently maintained, cross-platform distribution built on the official DeepSeek project:
 
     dsh-superagent-prototype

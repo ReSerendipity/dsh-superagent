@@ -10,27 +10,29 @@
 > **非官方产品**：上游代码与设计由 DeepSeek Harness Team 以 MIT 授权，本仓新增部分同样以 MIT 发布；归属与分工见 [NOTICE](NOTICE)。
 > 治理规范：[ReSerendipity/.github/governance](https://github.com/ReSerendipity/.github/tree/main/governance)
 
+**本地优先社区版（fork）**：本仓库从 [ReSerendipity/dsh-superagent](https://github.com/ReSerendipity/dsh-superagent) fork，由 jeffwu-1999 维护。它在原版基础上默认本地交付、移除 GitHub 交付模式、精简配置、原样完整回传子智能体结果，并让同一主会话派出的子智能体共享专属工作区。不是 DeepSeek 官方产品。
+
+本项目授权 [DSH Plugin](https://dsh-plugin.org/) 收录本仓库，并在该站展示插件信息。
+
 ## 安装
 
-**在 DeepSeek Harness 应用里**：插件 → 添加插件，粘贴包名 `@reserendipity/dsh-superagent`；等价的命令行是：
+**从 GitHub 安装（当前可用）**：本 fork 的 `main` 分支随仓库携带已构建的 `lib/`。
 
 ```powershell
-dsh plugin --profile superagent add "@reserendipity/dsh-superagent"
+dsh plugin --profile web add "github:jeffwu-1999/dsh-superagent"
 ```
 
-装的是 npm 上已发布的最新版本。**刚发布的新版本可能还装不到。** pnpm 11 起默认启用 `minimumReleaseAge` 供应链策略（默认 1 天）：发布时间不满阈值的版本不会被裸包名解析到，按上面的包名安装会拿到上一个已成熟的版本。要立刻装到刚发布的新版本，显式写版本号：`dsh plugin --profile superagent add "@reserendipity/dsh-superagent@<version>"`。
+等价写法：`dsh plugin --profile web add "git+https://github.com/jeffwu-1999/dsh-superagent.git"`。`dsh plugin add` 把 spec 原样交给 pnpm，锁文件会记下解析到的具体 commit。要锁定某次构建，可在地址末尾加 `#<40 位 commit>`。
 
-**也可以从本仓的 Git 地址安装**：
+**npm 渠道（等待首次发布）**：本 fork 使用独立包名 `dsh-superagent-local`，不会覆盖 ReSerendipity 的 `@reserendipity/dsh-superagent`。发布后，在应用里「插件 → 添加插件」填 `dsh-superagent-local`，或运行：
 
 ```powershell
-dsh plugin --profile superagent add "git+https://github.com/ReSerendipity/dsh-superagent.git"
+dsh plugin --profile web add dsh-superagent-local
 ```
 
-Git 方式装的是 `main` 当前最新提交；`dsh plugin add` 把 spec 原样交给 pnpm，锁文件会记下解析到的具体 commit。
+在 npm 发布前此命令会返回 404，请使用上面的 GitHub 命令。`package.json` 的 `repository` 指向本 fork，`publishConfig.access` 为 `public`、registry 为 `https://registry.npmjs.org/`。如果刚发布的版本未满 pnpm 11 默认的 1 天 `minimumReleaseAge`，请显式写版本：`dsh plugin --profile web add dsh-superagent-local@<version>`。
 
-**可选：锁定某个提交。** 团队统一版本、复现问题或 CI 需要固定构建时，在地址末尾加 `#<40 位 commit>`：`dsh plugin --profile superagent add "git+https://github.com/ReSerendipity/dsh-superagent.git#<40 位 commit>"`。代价是升级要手动换 sha，否则会一直停在旧版。
-
-仓库自带 `lib/` 构建产物，安装时不需要再构建。要求 Node `^22.19.0 || >=24`、DeepSeek Harness `>=0.2.1-alpha.2 <0.3.0`；一个 `stateDir` 只允许一个后端（锁保护）。
+要求 Node `^22.19.0 || >=24`、DeepSeek Harness `>=0.2.1-alpha.2 <0.3.0`；当前实测环境为 Windows 10/11 + DSH `0.3.0-rc.2`。一个 `stateDir` 只允许一个后端（锁保护）。
 
 **平台路线：** 三平台 CI 已全绿。Windows 10/11 保持 Tier 1（已完整验证）；Linux 按 Tier 2 记录（端到端未验证）；macOS 保持 Tier 3（CI 仅覆盖 Node 测试层，真机未验证）。bundle 未设平台门槛，三个平台均可安装；对外口径仍是「适配进行中」。唯一权威的支持等级与差异台账见 [docs/028-platform-support.md](docs/028-platform-support.md)。
 
@@ -48,9 +50,9 @@ Git 方式装的是 `main` 当前最新提交；`dsh plugin add` 把 spec 原样
 
 **GitHub 交付模式已移除**：不需要 GitHub 账号、`gh`、仓库名或 CLI 配置，`dsh-superagent-github` 也不再随默认 bundle 安装。旧 profile 里残留的 `mode` 仍被接受但不生效，`dsh-superagent-github` 补丁会被忽略；已有数据不清空。要改收件目录或轮询间隔，在面板 设置 → 来源 里改即可，不必写 profile 配置。
 
-tarball、本地目录、独立 profile 与常驻服务见 [WINDOWS-SETUP.md](docs/WINDOWS-SETUP.md)。发布状态：本仓自 `v0.1.0` 起建立公开基线，已发布到 npm 为 `@reserendipity/dsh-superagent`（当前版本以 npm 上的最新发布为准）；离线跑 `pnpm release:check --skip-online`（被跳过的在线检查会标成 `NOT VERIFIED`，exit 2）。
+**市场信息**：分类「工作流与自动化 / 任务编排」；许可证 MIT。本地收件模式不需要外部服务；可选飞书机器人需要本机 Feishu CLI 与配置。执行器按设计拥有完整本机 OS 权限（操作者信任模型，不是沙箱）；详见 [SECURITY.md](SECURITY.md)。tarball、本地目录、独立 profile 与常驻服务见 [WINDOWS-SETUP.md](docs/WINDOWS-SETUP.md)。
 
-![插件管理器「已安装插件」：DSH-Superagent 开关为启用](https://gcore.jsdelivr.net/gh/ReSerendipity/dsh-superagent@main/docs/assets/readme-plugin-installed-20261108.png)
+![插件管理器「已安装插件」：DSH-Superagent 开关为启用](https://gcore.jsdelivr.net/gh/jeffwu-1999/dsh-superagent@main/docs/assets/readme-plugin-installed-20261108.png)
 
 > **图**：插件管理器「已安装插件」列表中 DSH-Superagent 的开关为启用状态。
 > **Figure**: in the plugin manager's installed-plugins list the DSH-Superagent switch is enabled.
@@ -61,7 +63,7 @@ tarball、本地目录、独立 profile 与常驻服务见 [WINDOWS-SETUP.md](do
 
 它遵循官方文章里的设计：Router 只分派不干活、Worker 隔离执行、程序与模型两级过滤、订阅直通、链式召回、外部控制回路。上游已实现的机制直接复用（例如异步子任务用 Harness 自带的 `subagent`）；与上游的逐项差异和跟随方法见 [WINDOWS-DELTA.md](docs/WINDOWS-DELTA.md)。
 
-![执行页「进行中」：2 张执行中、2 张排队](https://gcore.jsdelivr.net/gh/ReSerendipity/dsh-superagent@main/docs/assets/readme-tickets-20261108.png)
+![执行页「进行中」：2 张执行中、2 张排队](https://gcore.jsdelivr.net/gh/jeffwu-1999/dsh-superagent@main/docs/assets/readme-tickets-20261108.png)
 
 > **图**：执行页「进行中」显示 2 张执行中、2 张排队，执行器运行中（2/2）。
 > **Figure**: the Execution tab shows two tickets executing and two queued with the executor running (2/2).
@@ -77,7 +79,7 @@ tarball、本地目录、独立 profile 与常驻服务见 [WINDOWS-SETUP.md](do
 | **总管模式（可选）** | 设置 → 总管模式：新建主对话只保留派发/只读工具，任务**强制**派给独立会话的执行器，避免上下文混在一个窗口里；同一主对话派出的工单共用一个专属工作区；右侧栏「总管任务」标签实时列出派出的工单（搜索、筛选、右键停止/重试、跳回发起派发的主对话），工单结束自动把**完整结果原样回投**（不截断）到主对话。可再配置**团队角色**：派单时指定具名角色，角色指令进入该 worker 的系统提示词、角色模型播种该会话，右栏卡片带角色徽标。默认关闭，详见 [`docs/027`](docs/027-chat-router.md) |
 | **边界** | 插件运行期不依赖 WSL/tmux/Python；执行器按设计有完整 OS 权限——这是操作者信任模型，不是沙箱 |
 
-![概览页：运行判读「正常」，过去 24 小时到达 6 / 接单 6，执行器 2/2](https://gcore.jsdelivr.net/gh/ReSerendipity/dsh-superagent@main/docs/assets/readme-overview-20261108.png)
+![概览页：运行判读「正常」，过去 24 小时到达 6 / 接单 6，执行器 2/2](https://gcore.jsdelivr.net/gh/jeffwu-1999/dsh-superagent@main/docs/assets/readme-overview-20261108.png)
 
 > **图**：概览页的运行判读为「正常（对应 CLI 退出码 0）」，过去 24 小时到达 6、已评估 6、接单或续做 6，待处理工单 0，执行器 2/2、排队 2。
 > **Figure**: the Overview tab reports a normal run (CLI exit code 0): 6 delivered, 6 evaluated and 6 accepted or continued in the last 24 hours, 0 pending tickets, executors 2/2 with 2 queued.
@@ -96,19 +98,19 @@ tarball、本地目录、独立 profile 与常驻服务见 [WINDOWS-SETUP.md](do
 
 面板第一个标签是**介绍**；第一次打开概览还会给一张三步卡（接来源 → 派一张单 → 看回信）。Watchdog 间隔与 Router 分片在 设置 → 执行 里，默认按需开启，设计与取舍见 [`docs/012`](docs/012-watchdog.md)、[`docs/017`](docs/017-independent-layer.md)。
 
-![设置 → 执行：Watchdog 间隔 30 分钟、停滞判定 45 分钟、Router 分片 2](https://gcore.jsdelivr.net/gh/ReSerendipity/dsh-superagent@main/docs/assets/readme-watchdog-20261108.png)
+![设置 → 执行：Watchdog 间隔 30 分钟、停滞判定 45 分钟、Router 分片 2](https://gcore.jsdelivr.net/gh/jeffwu-1999/dsh-superagent@main/docs/assets/readme-watchdog-20261108.png)
 
 > **图**：设置 → 执行中执行器模型为 DSH 默认（`modelscope / Qwen/Qwen3.8-Flash-Next`），并行工单数 2、Watchdog 间隔 30 分钟、停滞判定 45 分钟、Router 分片数 2，以上设置已保存并生效。
 > **Figure**: under Settings → Execution the executor model is the DSH default (`modelscope / Qwen/Qwen3.8-Flash-Next`), with two parallel tickets, a 30-minute Watchdog interval, a 45-minute stall threshold and two Router shards saved and in effect.
 
 ### 一条工单的样子
 
-![工单详情：已完成，授权详情、订阅的线程，执行环境与标识为收起状态](https://gcore.jsdelivr.net/gh/ReSerendipity/dsh-superagent@main/docs/assets/readme-ticket-detail-20261108-r1.png)
+![工单详情：已完成，授权详情、订阅的线程，执行环境与标识为收起状态](https://gcore.jsdelivr.net/gh/jeffwu-1999/dsh-superagent@main/docs/assets/readme-ticket-detail-20261108-r1.png)
 
 > **图**：一条已完成工单的详情——授权详情（触发原文、决定「接单」、范围、点名方式、策略版本（当时））、订阅的线程；执行环境、渠道与标识三栏保持收起，画面里不出现本机路径。
 > **Figure**: the detail of one completed ticket — mandate details (original trigger, decision "accept", scope, addressing, policy version (at the time)) and its subscribed thread; the execution environment, channel and identifier rows stay collapsed, so no machine path appears.
 
-![执行器会话最终回报：分支 agent/glossary-notes-b36e816a648e、该轮执行的提交](https://gcore.jsdelivr.net/gh/ReSerendipity/dsh-superagent@main/docs/assets/readme-ticket-run-20261108.png)
+![执行器会话最终回报：分支 agent/glossary-notes-b36e816a648e、该轮执行的提交](https://gcore.jsdelivr.net/gh/jeffwu-1999/dsh-superagent@main/docs/assets/readme-ticket-run-20261108.png)
 
 > **图**：一条工单的执行器会话已完成（用时 1 分 46 秒）并回报：新增 `docs/notes/glossary.md`、分支 `agent/glossary-notes-b36e816a648e`、该轮执行的提交（提交信息带 Signed-off-by）、工作树干净，本地交付未推送、未开 PR。
 > **Figure**: the executor session of one ticket completed (1 min 46 s) and reported back — it added `docs/notes/glossary.md`, committed on branch `agent/glossary-notes-b36e816a648e` with a Signed-off-by trailer, left a clean worktree, and delivered locally without pushing or opening a PR.
@@ -123,13 +125,13 @@ tarball、本地目录、独立 profile 与常驻服务见 [WINDOWS-SETUP.md](do
 
 It is built on the [deepseek-ai/dsh-superagent-prototype](https://github.com/deepseek-ai/dsh-superagent-prototype) and is **not an official DeepSeek product**; additions in this repository are MIT as well — the upstream license and copyright notice are in [NOTICE](NOTICE), the repository license in [LICENSE](LICENSE).
 
-**Install.** *Plugins → Add plugin* in the app and paste `@reserendipity/dsh-superagent`, or run `dsh plugin --profile <name> add "@reserendipity/dsh-superagent"` (the latest published version on npm). **A just-published version may not resolve yet:** pnpm 11 enables the `minimumReleaseAge` supply-chain policy by default (1 day), so a version younger than that threshold is not selected by a bare package name and the command installs the previous mature release. To install a fresh release immediately, name the version: `dsh plugin --profile <name> add "@reserendipity/dsh-superagent@<version>"`. To install the latest `main` commit instead, use `git+https://github.com/ReSerendipity/dsh-superagent.git`; `dsh plugin add` hands the spec to pnpm verbatim, and the lockfile records the commit it resolved.
+**Install.** From GitHub (available now): in *Plugins → Add plugin* use `github:jeffwu-1999/dsh-superagent`, or run `dsh plugin --profile web add "github:jeffwu-1999/dsh-superagent"`; the equivalent `git+https://github.com/jeffwu-1999/dsh-superagent.git` spec works too, and the lockfile records the resolved commit. `main` ships the built `lib/` directory. This fork's npm package name is `dsh-superagent-local` (it does not replace ReSerendipity's `@reserendipity/dsh-superagent`); after its first npm publication, install it with `dsh plugin --profile web add dsh-superagent-local` — before then that command returns 404. pnpm 11's default one-day `minimumReleaseAge` can defer a fresh version; name the version explicitly (`dsh-superagent-local@<version>`) to install it immediately.
 
 **Nothing to do after installing:** `stateDir` is optional. Unconfigured, the plugin derives its own directory per profile — `<DSH home>/state/<profile>-superagent` (a profile named `superagent` keeps the historical `state/superagent`) — so one backend per state directory (the `<stateDir>.lock` rule) still holds and a fresh install just works. A fresh install is local by default: the inbox Source is mounted, its local actor is on the default admission list, and delivery is a local commit on the ticket branch. Override `stateDir` in `%USERPROFILE%\.dsh\profiles\<profile>\cordis.patch.yml` to choose a different directory (a custom path, migrated data, or a second instance); an explicit `stateDir` always wins, so existing deployments never move. A copyable example is in [`examples/profile.cordis.patch.yml`](examples/profile.cordis.patch.yml), which ships in the package.
 
 **Optional — pin a build.** For a team-wide version, reproducing an issue or CI, append `#<full 40-character commit>` to the URL (`...git#<commit>`); the cost is that upgrading means editing the sha, otherwise the install stays on that old build. The repo ships built artifacts in `lib/`, so no build step is needed at install time. Requirements: Node `^22.19.0 || >=24`, DeepSeek Harness `>=0.2.1-alpha.2 <0.3.0`; one backend per state directory (lock-protected).
 
-**Honest limits.** Windows 10/11 is fully validated (Tier 1); the three-platform CI matrix is green, with Linux recorded as Tier 2 (not yet verified end to end) and macOS kept at Tier 3 (CI covers only the Node test layer, with no real-machine verification). The plugin's POSIX branches are exercised by that CI, but end-to-end runs on POSIX are still unverified. The bundle sets no platform gate, so all three platforms install, with Windows the tested one. Executors run with full OS access by design (an operator-trust model, not a sandbox); the public baseline starts at v0.1.0, published on npm as `@reserendipity/dsh-superagent`; the project is maintained by one person. The authoritative support-level and difference ledger is [docs/028-platform-support.md](docs/028-platform-support.md); differences from upstream are enumerated in [docs/WINDOWS-DELTA.md](docs/WINDOWS-DELTA.md).
+**Honest limits.** Windows 10/11 is fully validated (Tier 1); the three-platform CI matrix is green, with Linux recorded as Tier 2 (not yet verified end to end) and macOS kept at Tier 3 (CI covers only the Node test layer, with no real-machine verification). The plugin's POSIX branches are exercised by that CI, but end-to-end runs on POSIX are still unverified. The bundle sets no platform gate, so all three platforms install, with Windows the tested one. Executors run with full OS access by design (an operator-trust model, not a sandbox); the upstream baseline starts at v0.1.0 and is published on npm as `@reserendipity/dsh-superagent`; this local-first fork is maintained by jeffwu-1999 and its `dsh-superagent-local` package awaits first npm publication. The authoritative support-level and difference ledger is [docs/028-platform-support.md](docs/028-platform-support.md); differences from upstream are enumerated in [docs/WINDOWS-DELTA.md](docs/WINDOWS-DELTA.md).
 
 **First use.** Nothing has to be configured: a fresh install runs local, with the inbox Source mounted and its local actor admitted by default. Drop a `.md` file into `<stateDir>/inbox/` (or use the panel's dispatch button) and its result lands in a reply file under `done/`; delivery is a commit on the ticket branch, merged by a person ([`docs/026`](docs/026-local-delivery.md)). GitHub delivery and its account/CLI/repository setup were removed; a legacy `mode` key is accepted and ignored. Optionally turn on Settings → Chief of staff: new main chats keep only dispatch/read tools, the tasks of one chat share a dedicated workspace, and an ended task returns the worker's complete result verbatim. The `dsh-superagent 执行器` / `dsh-superagent 主 Session` entries in the mode picker are presets for the plugin's two session roles — pick **Standard** for ordinary chats; preset rows have no hide setting, and both presets are functionally required.
 
@@ -185,7 +187,7 @@ It is built on the [deepseek-ai/dsh-superagent-prototype](https://github.com/dee
 
 **安装时报 `UNABLE_TO_VERIFY_LEAF_SIGNATURE`？** 这台机器或网络边界有 TLS 中间盒（公司代理、杀毒软件的 HTTPS 扫描），git 不认它的根证书。这与插件无关，克隆任何 GitHub 仓库都一样。把代理根证书导入系统信任区，或 `git config --global http.sslCAInfo <ca-bundle.pem>` 指向它的 CA 包；Node 侧需要时设 `NODE_EXTRA_CA_CERTS`。不要用 `http.sslVerify false` 绕过。详见 [`WINDOWS-DELTA.md`](docs/WINDOWS-DELTA.md) §8.5。
 
-**为什么显示名和包名不一样？** 显示名是 DSH-Superagent；npm 包名是 `@reserendipity/dsh-superagent`（npm 公开包按作者 scope 归类）。包名是安装契约（插件 id、profile 依赖、内部路径），改动会破坏已安装实例；显示名只是给人看的。
+**为什么显示名和包名不一样？** 显示名是 DSH-Superagent；npm 包名是 `dsh-superagent-local`（独立无 scope 包名，不占用上游客的 `@reserendipity/dsh-superagent`）。包名是安装契约（插件 id、profile 依赖、内部路径），改动会破坏已安装实例；显示名只是给人看的。
 
 ## 目录结构
 

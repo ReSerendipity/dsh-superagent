@@ -1,11 +1,12 @@
 # DSH-Superagent Changelog
 
-## [Unreleased] — 2026-12-26
+## [0.2.11] — 2026-12-26
 
 开箱即用的本地模式，以及子智能体结果的完整回传。
 
 ### Changed
 
+- **独立社区发布**：为 DSH 插件市场上架使用独立 npm 包名 `dsh-superagent-local`，并同步更新 bundle patch、客户端模块 id、仓库链接与 README 的 DSH Plugin Hub 收录声明；不占用上游客的 `@reserendipity/dsh-superagent`。
 - **默认本地模式，开箱即用**：`mode` 默认为 `local` 且不再选择路线；本地收件目录随默认 bundle 启用，默认准入名单包含本机发送者 `local`，默认的本地交付是 `agent/<工单短名>` 分支上的一次本地提交。新装不需要 GitHub 账号、`gh`、仓库配置或 profile 补丁。
 - **完整回传**：总管模式工单结束后，`orchestrator_report.summary` / worker 最终答复**原样**回投主对话，不再截断为 400 字；发往主 Session 的 `worker_report.summary` 不再截断为 600 字；`ChatReplyWatcher` 也不再截断旧 Mode A 回信。`chatRouter.reply.mode` 默认 `full`（旧值 `brief` 读作 `full`，`none` 仍为不回传），移除未使用的 `onProgress` 字段。总管提示词要求原样转达 worker 的完整结果（包括文档、最终答复与格式）。
 - **主对话专属共享工作区**：同一总管对话派出的工单共用 `<executionRoot>/chats/<安全化 chatSession>-<hash>`，不同对话目录不同；并发首次准备合并为一次；工作区标题默认跟随主对话标题。独立工单仍各有自己的目录。
@@ -183,6 +184,7 @@
 
 ### Changed
 
+- **独立社区发布**：为 DSH 插件市场上架使用独立 npm 包名 `dsh-superagent-local`，并同步更新 bundle patch、客户端模块 id、仓库链接与 README 的 DSH Plugin Hub 收录声明；不占用上游客的 `@reserendipity/dsh-superagent`。
 - `src/chat-router/tools.ts` 的 `ChatRouterToolsHost.submit` 返回 `DispatchedTask`（`ticketId?` + `triggerId` + `result`）；`src/app/runtime.ts` 新增 `dispatchChatTask`，以 `source: inbox` / `actor: local` / `addressed: direct` 的 explicit Trigger 走既有准入（收件白名单含 `local`），不写文件、不等轮询。
 
 ### Notes
@@ -200,6 +202,7 @@
 
 ### Changed
 
+- **独立社区发布**：为 DSH 插件市场上架使用独立 npm 包名 `dsh-superagent-local`，并同步更新 bundle patch、客户端模块 id、仓库链接与 README 的 DSH Plugin Hub 收录声明；不占用上游客的 `@reserendipity/dsh-superagent`。
 - `src/app/sessions.ts` 新增 `decorateChatRouter()`，`src/app/runtime.ts` 注册 host 与简报轮询；既有 Router / Worker / Watchdog 会话行为不变。
 - `docs/007-architecture.md` 模块表与测试表、`tests/panel-settings.spec.tsx`、`tests/policy.spec.ts`、`tests/fixtures/panel-server.ts` 同步；新增 `tests/chat-router.spec.ts`（13 例）与 `docs/027-chat-router.md`。
 
@@ -214,6 +217,7 @@
 
 ### Changed
 
+- **独立社区发布**：为 DSH 插件市场上架使用独立 npm 包名 `dsh-superagent-local`，并同步更新 bundle patch、客户端模块 id、仓库链接与 README 的 DSH Plugin Hub 收录声明；不占用上游客的 `@reserendipity/dsh-superagent`。
 - `stateDir` 由必填改为**可选**：未配置时插件按 profile 派生 `<DSH home>/state/<profile>-superagent`（名为 `superagent` 的 profile 与无 profile 上下文沿用历史的 `state/superagent`）；显式配置始终优先，既有部署的数据目录不会移动。「一个 `stateDir` 只允许一个后端」的锁隔离语义原样保留。这消除了新装用户跳过配置步骤时的**静默失败**陷阱（该 entry 非必需、启动审计只警告、桌面端 host 的 stderr 被 Electron 吞进缓冲，用户只见「没有响应」）。
 - README（中英）、`docs/006-deployment.md`、`docs/WINDOWS-SETUP.md`、`examples/profile.cordis.patch.yml` 同步改为「可选覆盖 + 派生默认」。
 - 新增派生规则测试：`tests/deployment.spec.ts`（`defaultStateDir` 与 `machineOf` 回退、`DSH_HOME` 语义）、`tests/index.spec.ts`（`apply` 按 `profileContext` 派生并记日志）。
@@ -226,6 +230,7 @@
 
 ### Changed
 
+- **独立社区发布**：为 DSH 插件市场上架使用独立 npm 包名 `dsh-superagent-local`，并同步更新 bundle patch、客户端模块 id、仓库链接与 README 的 DSH Plugin Hub 收录声明；不占用上游客的 `@reserendipity/dsh-superagent`。
 - 模式选择器中两个插件 preset 的显示名去掉「[内部]」前缀：`dsh-superagent 执行器`、`dsh-superagent 主 Session`（`cordis.patch.yml`）。DSH 的 preset 行没有从选择器隐藏的设置，名字不是功能开关；两个 preset 分别被执行器 Session 与主 Session 按 id 引用，用途警示继续由 description 承担。
 
 ## [0.1.3] — 2026-11-08
@@ -247,6 +252,7 @@
 
 ### Changed
 
+- **独立社区发布**：为 DSH 插件市场上架使用独立 npm 包名 `dsh-superagent-local`，并同步更新 bundle patch、客户端模块 id、仓库链接与 README 的 DSH Plugin Hub 收录声明；不占用上游客的 `@reserendipity/dsh-superagent`。
 - README（中英文）：安装段的「当前版本」改为「npm 上已发布的最新版本」/「the latest published version on npm」；「公开基线 v0.1.0」改为「自 v0.1.0 起（建立）公开基线」。
 - docs/WINDOWS-SETUP.md、docs/WINDOWS-DELTA.md：同一批「公开基线为 0.1.0」改为「自 0.1.0 起为公开基线」。
 
@@ -260,6 +266,7 @@
 
 ### Changed
 
+- **独立社区发布**：为 DSH 插件市场上架使用独立 npm 包名 `dsh-superagent-local`，并同步更新 bundle patch、客户端模块 id、仓库链接与 README 的 DSH Plugin Hub 收录声明；不占用上游客的 `@reserendipity/dsh-superagent`。
 - README：安装段以 `dsh plugin add "@reserendipity/dsh-superagent"` 为主、Git 地址为备选；发布状态与英文 Honest limits 改为已发布；FAQ 只描述当前包名。
 - CONTRIBUTING / CHANGELOG：发布后验证改为比对内容而非字节（npm 打包器与 `pnpm pack` 产出的 tarball 字节不同）。
 

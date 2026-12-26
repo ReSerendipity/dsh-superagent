@@ -12,7 +12,7 @@ import { SettingsSchema } from '../policy.ts'
 
 /** The blocks a declarative file may declare. `$prune` is the only `$` directive the loader reads before validation. */
 export const DECLARATIVE_BLOCK_NAMES = ['paused', 'sources', 'policy', 'eval', 'executor', 'chatRouter'] as const
-export const DECLARATIVE_SCHEMA_ID = 'https://github.com/ReSerendipity/dsh-superagent/schema/declarative-settings.schema.json'
+export const DECLARATIVE_SCHEMA_ID = 'https://github.com/jeffwu-1999/dsh-superagent/schema/declarative-settings.schema.json'
 
 /**
  * Build the schema document. Every block is optional (a partial file is a safe overlay), unknown top-level keys are

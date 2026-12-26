@@ -25,7 +25,7 @@ import { fileURLToPath } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const upstream = 'deepseek-ai/dsh-superagent-prototype'
-const build = 'ReSerendipity/dsh-superagent'
+const build = 'jeffwu-1999/dsh-superagent'
 const REQUIRED_ENTRIES = [
   'package/lib/index.js',
   'package/lib/client.js',
@@ -43,7 +43,7 @@ const SKILLS_ENTRIES = 3
 
 const options = {
   version: '',
-  repo: 'ReSerendipity/dsh-superagent',
+  repo: 'jeffwu-1999/dsh-superagent',
   gh: '',
   skipTests: false,
   skipOnline: false,
