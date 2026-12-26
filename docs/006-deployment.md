@@ -1,5 +1,7 @@
 # 006 Deployment
 
+> **2026-12-26：GitHub 交付模式已移除，本地是默认也是唯一的交付模式。** 新装不需要 GitHub 账号、`gh`、仓库配置或任何 profile 补丁：本地收件目录随默认 bundle 启用，`local` 本机发送者默认获准，交付是工单分支上的本地提交。本文中仍出现的 GitHub 账号、仓库和 `gh` 配置章节保留作历史参考，**不再适用**。当前默认形态、升级影响与回滚见 docs/026（`docs/026-local-delivery.md`）。
+
 Use this guide to install, configure and operate dsh-superagent. It covers accounts, startup checks, upgrades and troubleshooting, building on [001 Domain model](001-domain.md) through [005 Panel](005-panel.md).
 
 ## What runs
@@ -20,11 +22,9 @@ Both presets run with `danger-full-access` as the operator's OS user and read me
 
 ## Prerequisites
 
-- Node.js 22.19+ or 24+, pnpm, git 2.32+, Python 3.8+ and tmux
-- GitHub CLI (`gh`) 2.48 or later. Source CLI fields must point to `gh` or `lark-cli`; a GitHub wrapper is optional because dsh-superagent injects `GH_CONFIG_DIR`. The host relies on their subcommands and output formats.
-- A repository on github.com; GitHub Enterprise Server is not supported. To create a checkout per Ticket, keep a local clone from which the prepare command can add worktrees. Install `git-lfs` if that repository uses Git LFS.
-- A model provider configured for DeepSeek Harness. dsh-superagent uses the profile's default model unless the Eval or Execution settings name another.
-- For Feishu: `lark-cli` (tested with 1.0.90) and a Feishu or Lark app with a bot
+- Node.js 22.19+ or 24+, git 2.28+ (the built-in local workspace runs `git init -b`), and a model provider configured for DeepSeek Harness. Python 3.8+ and tmux are only for the optional POSIX service scripts.
+- **No GitHub CLI or account is needed.** GitHub delivery mode and its `gh` account probe were removed in 2026-12; do not configure `gh`, a repository, or an agent GitHub account for a new install.
+- For the optional Feishu Source: `lark-cli` (tested with 1.0.90) and a Feishu or Lark app with a bot
 
 ## Accounts
 
@@ -99,7 +99,7 @@ Copy [examples/profile.cordis.patch.yml](../examples/profile.cordis.patch.yml) t
 | Key | Required | Meaning |
 | --- | --- | --- |
 | `stateDir` | no | Absolute path: the database, the lock, the command shims in `worker-bin`, the agent's git configuration and, by default, the Ticket directories in `work`. Omitted, the plugin derives `<DSH home>/state/<profile>-superagent` (`state/superagent` for a profile named `superagent`, or when no profile context is available), keeping one locked directory per profile. An explicit value always wins, so existing deployments never move. Back it up before upgrades |
-| `mode` | no | `github` (default) polls the repository and delivers a branch, push and pull request; `local` installs no GitHub Source at all, takes tickets from the inbox, and delivers a commit on the ticket branch for a person to merge. See `docs/026` |
+| `mode` | no | **已移除，仅为兼容旧 profile 而接受。** 值（`local` / `github`）不再生效：部署始终按 local 交付，本地收件目录与内置本地工作区开箱即用。旧 profile 里的 `mode: github` 启动时记一条警告。详见 `docs/026` |
 | `configPath` | no | A JSON or YAML declarative settings file applied at startup and on save; omitted blocks keep the stored settings (`docs/009`) |
 | `promptMaxChars`, `admissionContextMaxPages`, `admissionContextTimeoutMs` | no | The largest saved prompt configuration, and how many Thread pages one assessment reads within what time |
 

@@ -9,10 +9,10 @@ import type { SourceRegistry } from '../sources/registry.ts'
 /** Variables registered by the Executor; `ticket` entries are populated only when a ticket is present. */
 export const EXECUTOR_VARIABLES: readonly (VariableSpec & { ticket?: true })[] = [
   { key: 'DSH_SUPERAGENT_DIR', ticket: true, description: { zh: '这个工单的执行目录；执行器 Session 在其中工作', en: 'This ticket\'s directory; the executor Session works in it' } },
-  { key: 'DSH_SUPERAGENT_NAME', ticket: true, description: { zh: '工单的短名，也是执行目录的名字', en: 'The ticket\'s short name, also its directory\'s name' } },
+  { key: 'DSH_SUPERAGENT_NAME', ticket: true, description: { zh: '工单的短名，也是独立工单目录的名字；总管对话派发的工单归入该对话的专属工作区', en: 'The ticket\'s short name, and the directory name of a standalone ticket\'s workspace; tickets dispatched by a chief-of-staff chat go into that chat\'s dedicated workspace' } },
   { key: 'DSH_SUPERAGENT_TICKET', ticket: true, description: { zh: '工单 id', en: 'The ticket id' } },
   { key: 'DSH_SUPERAGENT_BLOCKED_COMMANDS', description: { zh: '这个执行环境禁止调用的命令，以空格分隔；不要运行它们', en: 'Commands blocked in this execution environment, separated by spaces; never run them' } },
-  { key: 'DSH_SUPERAGENT_DELIVERY', description: { zh: '交付方式：`github` 推分支并开 PR；`local` 没有 GitHub 仓库与智能体账号，只提交到工单分支，把分支名与改动报给人来合并', en: 'How this installation delivers: `github` pushes the branch and opens a PR; `local` has no repository and no agent account, so commit on the ticket branch and report it for a person to merge' } },
+  { key: 'DSH_SUPERAGENT_DELIVERY', description: { zh: '交付方式：`local` 只提交到工单分支，把分支名与改动报给人来合并', en: 'How this installation delivers: `local` commits on the ticket branch and reports it for a person to merge' } },
 ]
 export interface Variable { key: string; value: string; description: Localized; owner: string }
 

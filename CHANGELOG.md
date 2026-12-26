@@ -1,5 +1,24 @@
 # DSH-Superagent Changelog
 
+## [Unreleased] — 2026-12-26
+
+开箱即用的本地模式，以及子智能体结果的完整回传。
+
+### Changed
+
+- **默认本地模式，开箱即用**：`mode` 默认为 `local` 且不再选择路线；本地收件目录随默认 bundle 启用，默认准入名单包含本机发送者 `local`，默认的本地交付是 `agent/<工单短名>` 分支上的一次本地提交。新装不需要 GitHub 账号、`gh`、仓库配置或 profile 补丁。
+- **完整回传**：总管模式工单结束后，`orchestrator_report.summary` / worker 最终答复**原样**回投主对话，不再截断为 400 字；发往主 Session 的 `worker_report.summary` 不再截断为 600 字；`ChatReplyWatcher` 也不再截断旧 Mode A 回信。`chatRouter.reply.mode` 默认 `full`（旧值 `brief` 读作 `full`，`none` 仍为不回传），移除未使用的 `onProgress` 字段。总管提示词要求原样转达 worker 的完整结果（包括文档、最终答复与格式）。
+- **主对话专属共享工作区**：同一总管对话派出的工单共用 `<executionRoot>/chats/<安全化 chatSession>-<hash>`，不同对话目录不同；并发首次准备合并为一次；工作区标题默认跟随主对话标题。独立工单仍各有自己的目录。
+- **可选的飞书机器人**：本地模式下也解析飞书 CLI，飞书不再依赖 GitHub 模式。
+
+### Removed
+
+- **GitHub 交付模式**及其账号 / `gh` / 仓库配置路径：默认 bundle 不再插入 `dsh-superagent-github`，包导出与构建去掉 `./github-watch`。旧 profile 里的 `mode` 仍被接受但忽略（启动时对 `mode: github` 记一条警告）。GitHub 事件源的源码与历史测试仍留在仓库中供迁移与 legacy 数据使用，但不再安装或导出。
+
+### Verification
+
+- `tests/local-workspace.spec.ts`、`tests/policy.spec.ts`、`tests/bundle-patch.spec.ts` 覆盖默认开箱即用与共享工作区；`tests/chat-router.spec.ts`、`tests/tools.spec.ts`、`tests/runtime.spec.ts` 覆盖完整回传。详见 `docs/026` 与 `docs/027` §13。
+
 ## [0.2.10] — 2026-11-17
 
 团队角色、团队看板、工单时间线与工单动作条（PR #43 / #45 / #46 / #47 / #48）。

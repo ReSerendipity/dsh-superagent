@@ -11,7 +11,7 @@ import { renderPrompt } from '@deepseek-ai/dsh-system-prompt'
 import { Runtime } from '../src/app/runtime.ts'
 import { jobRegistry } from './fixtures/host.ts'
 import { evalsHealth } from '../src/app/views/overview.ts'
-import { mandateInstructions } from '../src/executor/dsh.ts'
+import { chatDirectoryName, mandateInstructions } from '../src/executor/dsh.ts'
 import { masterPrompt } from '../src/app/context.ts'
 import { reference, testMachine } from './fixtures/deployment.ts'
 import type { Machine } from '../src/deployment.ts'
@@ -215,7 +215,7 @@ beforeEach(async () => {
     inspect: vi.fn(async () => ({ events: [] })),
   }
   jobs = jobRegistry()
-  services = { agents, llm: { resolveCallConfig: vi.fn(async value => value) }, sessionController: controller, sessionPersistence: { flush: vi.fn(async () => {}), open: vi.fn(async () => ({ read: async () => ({ events: [] }), [Symbol.asyncDispose]: async () => {} })) }, workspaceRegistry: { create: async (cwd: string) => ({ id: cwd }) }, permissionPresets: { set: () => {} }, subprocess, webServer: { host: '127.0.0.1', port: 3082, register: (route: { handler: HttpHandler }) => { http = route.handler; return () => {} } }, jobs: jobs.service }
+  services = { agents, llm: { resolveCallConfig: vi.fn(async value => value) }, sessionController: controller, sessionPersistence: { flush: vi.fn(async () => {}), open: vi.fn(async () => ({ read: async () => ({ events: [] }), [Symbol.asyncDispose]: async () => {} })) }, workspaceRegistry: { create: async (cwd: string) => ({ id: cwd }), list: () => [] }, permissionPresets: { set: () => {} }, subprocess, webServer: { host: '127.0.0.1', port: 3082, register: (route: { handler: HttpHandler }) => { http = route.handler; return () => {} } }, jobs: jobs.service }
   for (const [name, service] of Object.entries(services)) ctx.reflect.provide(name, service)
   for (const cli of [AGENT(), OTHER(), BOT()]) writeFileSync(cli, '#!/bin/sh\n', { mode: 0o755 })
   const store = new Store(join(directory, 'orchestrator.sqlite')); seed(store); store.close()
@@ -1892,4 +1892,31 @@ it('carries a dispatched team role into the worker Session, and refuses an unkno
     .session.snapshotEvents()
   expect(writerEvents).toContainEqual({ type: 'model/selection', data: { provider: 'exec-fake', model: 'exec-model' } })
   expect((sections.get(`worker-${writerTicket}`)!.text as (context: object) => string)({})).toContain('## Team role: Writer')
+})
+
+// Every task a chief-of-staff chat dispatches works in that chat's dedicated directory under the execution root; another
+// chat's tasks get another directory, so the workers stay grouped per main chat without sharing one global workspace.
+it('gives the tasks of one chief-of-staff chat a shared dedicated workspace, distinct from another chat\'s', async () => {
+  const settings = runtime.store.settings()
+  await runtime.settings.save('chatRouter', { ...settings.chatRouter, enabled: true }, runtime.store.blockRevision('chatRouter'), 'panel')
+  await runtime.settings.save('policy', { ...settings.policy, sources: { ...settings.policy.sources,
+    inbox: { allowed: [{ id: 'local', name: 'Local' }] } } }, runtime.store.blockRevision('policy'), 'panel')
+  await runtime.sessions.ensure('session-chief-a', join(directory, 'chat-a'), 'Chat A', 'orchestrator')
+  await runtime.sessions.ensure('session-chief-b', join(directory, 'chat-b'), 'Chat B', 'orchestrator')
+  const dispatch = async (sessionId: string, title: string) => {
+    const result = await runTool(sessionId, 'chat_dispatch', { tasks: [{ title, request: `Do ${title}.` }] }) as
+      { results: { ticket_id?: string }[] }
+    if (!result.results[0]!.ticket_id) throw new Error(JSON.stringify(result))
+    return runtime.store.tickets.get(result.results[0]!.ticket_id!)!
+  }
+  const first = await dispatch('session-chief-a', 'First task')
+  const second = await dispatch('session-chief-a', 'Second task')
+  const other = await dispatch('session-chief-b', 'Other chat task')
+  const chatA = join(directory, 'work', 'chats', chatDirectoryName('session-chief-a'))
+  expect(first.execution!.directory).toBe(chatA)
+  // The second task from the same main chat reuses the directory instead of creating a sibling per ticket.
+  expect(second.execution!.directory).toBe(chatA)
+  expect(first.execution!.directory).not.toBe(join(directory, 'work', first.execution!.name))
+  expect(other.execution!.directory).toBe(join(directory, 'work', 'chats', chatDirectoryName('session-chief-b')))
+  expect(other.execution!.directory).not.toBe(chatA)
 })

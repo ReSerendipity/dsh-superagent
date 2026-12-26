@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { fileURLToPath } from 'node:url'
 import { CHAT_ROUTER_PROMPT } from '../src/chat-router/host.ts'
-import { CHAT_TOOLS, ChatRouterSettingsSchema, DEFAULT_CHAT_ROUTER_SETTINGS, allowedChatTools, briefOf, roleOfMeta,
+import { CHAT_TOOLS, ChatRouterSettingsSchema, DEFAULT_CHAT_ROUTER_SETTINGS, allowedChatTools, roleOfMeta,
   rosterOf, teamRole } from '../src/chat-router/config.ts'
 import { chatThreadKey, isChatRouterSession } from '../src/chat-router/match.ts'
 import { chatSessionFrom, submitChatTicket } from '../src/chat-router/submit.ts'
@@ -46,12 +46,13 @@ describe('chatRouter settings', () => {
     expect(() => ChatRouterSettingsSchema.parse({ worker: { maxParallel: 99 } })).toThrow()
   })
 
-  it('briefOf bounds the report and never returns the full transcript', () => {
-    const long = Array.from({ length: 100 }, (_, index) => `line ${index} with plenty of output`).join('\n')
-    const brief = briefOf(long, 120)
-    expect(brief.length).toBeLessThan(200)
-    expect(brief).toContain('truncated')
-    expect(brief).not.toContain('line 99')
+  it('returns the full result by default, and reads the legacy brief mode as full', () => {
+    expect(DEFAULT_CHAT_ROUTER_SETTINGS.reply.mode).toBe('full')
+    expect(ChatRouterSettingsSchema.parse({ reply: { mode: 'full' } }).reply.mode).toBe('full')
+    // Settings saved before full results existed keep working and mean the only result behaviour: the full text.
+    expect(ChatRouterSettingsSchema.parse({ reply: { mode: 'brief' } }).reply.mode).toBe('full')
+    expect(ChatRouterSettingsSchema.parse({ reply: { mode: 'none' } }).reply.mode).toBe('none')
+    expect(DEFAULT_CHAT_ROUTER_SETTINGS.reply).not.toHaveProperty('onProgress')
   })
 })
 
@@ -140,21 +141,22 @@ describe('chat reply watcher', () => {
   const root = () => inboxRoot
   let inboxRoot: string
 
-  it('delivers one bounded brief to the main chat that dispatched the task', async () => {
+  it('delivers the whole reply verbatim to the main chat that dispatched the task', async () => {
     inboxRoot = mkdtempSync(join(tmpdir(), 'dsh-chat-brief-'))
     const done = join(inboxRoot, 'done')
     mkdirSync(done, { recursive: true })
     const name = 'chat-task-1'
     writeFileSync(join(done, `${name}.md`), '<!-- chat-session: session-aaa -->\n# task\n')
-    writeFileSync(join(done, `${name}.reply.md`), `完成。\n${'x'.repeat(2000)}`)
+    const reply = `完成。\n\n## 文档\n\n${'x'.repeat(2000)}\n\nfinal answer: 原样保留`
+    writeFileSync(join(done, `${name}.reply.md`), reply)
 
     const sent: { sessionId: string; text: string }[] = []
-    const watcher = new ChatReplyWatcher(root, async (sessionId, text) => { sent.push({ sessionId, text }) }, 120)
+    const watcher = new ChatReplyWatcher(root, async (sessionId, text) => { sent.push({ sessionId, text }) })
     expect(await watcher.tick()).toBe(1)
     expect(sent).toHaveLength(1)
     expect(sent[0]!.sessionId).toBe('session-aaa')
-    expect(sent[0]!.text.length).toBeLessThan(250)
-    expect(sent[0]!.text).not.toContain('x'.repeat(500))
+    // No truncation, whitespace normalization or marker beyond the fixed lead-in.
+    expect(sent[0]!.text).toBe(`Task result:\n${reply}`)
     expect(await watcher.tick()).toBe(0)
   })
 
@@ -183,18 +185,6 @@ describe('chat reply watcher', () => {
     expect(await first).toBe(1)
     expect(sent).toEqual(['session-aaa'])
     expect(await watcher.tick()).toBe(0)
-  })
-})
-
-describe('brief truncation', () => {
-  it('cuts on whole characters, never mid-surrogate', () => {
-    const text = `中文${'😀'.repeat(300)}尾部`
-    const brief = briefOf(text, 50)
-    expect(brief.length).toBeLessThan(text.length)
-    expect(brief).toContain('…(truncated')
-    expect(brief).toContain('😀')
-    // A lone surrogate iterates as one broken unit; a whole-character cut has none.
-    expect([...brief.split('\n')[0]!].some(ch => ch.length === 1 && /[\uD800-\uDFFF]/.test(ch))).toBe(false)
   })
 })
 

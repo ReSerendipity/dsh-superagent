@@ -3,13 +3,14 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { PreToolDecision, ToolExecution } from '@deepseek-ai/dsh-tools'
 import type { SessionId } from '@deepseek-ai/dsh-session'
 import type { Agent } from '@deepseek-ai/dsh-agent'
+import { createHash } from 'node:crypto'
 import { mkdir, rmdir, stat } from 'node:fs/promises'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { key, latestAssignment, latestReport, liveTicket, runningAssignment, threadKey, waitsForPerson } from '../core/index.ts'
 import type { AssessmentOutcome, Assignment, EngineForExecutor, Execution, Executor, Mandate, PolicyEffect, Ticket, TicketInput, Trigger }
   from '../core/index.ts'
 import type { Machine } from '../deployment.ts'
-import { runAsWorker, verifyDirectory } from '../infra/environment.ts'
+import { runAsWorker, sameDirectory, verifyDirectory } from '../infra/environment.ts'
 import { commandShell } from '../infra/platform.ts'
 import type { Settings } from '../policy.ts'
 import type { Store } from '../app/store.ts'
@@ -108,9 +109,59 @@ export function mandateInstructions(mandate: Pick<Mandate, 'strength'>): string 
     + 'internal to one module within the accepted rule scope. If it requires public-interface or behavior changes, new interaction, product '
     + 'decisions or clarification, stop and report dropped; do not expand scope.' : ''
 }
-/** Builds a newly accepted ticket's Execution metadata: its worktree name, workspace directory, and assignment text. */
+/**
+ * Returns the main Session id of a task dispatched with the chief-of-staff chat's `chat_dispatch` tool, when it is named.
+ * Tickets from any other source have no owning main Session.
+ */
+export function chatSessionOf(trigger: Trigger | undefined): string | undefined {
+  if (trigger?.meta.dispatchedBy !== 'chat-router') return undefined
+  const chatSession = trigger.meta.chatSession
+  return typeof chatSession === 'string' && chatSession !== '' ? chatSession : undefined
+}
+/** The directory name of the dedicated workspace owned by `chatSession`, safe on every supported filesystem. */
+export const chatDirectoryName = (chatSession: string): string =>
+  `${chatSession.replace(/[^A-Za-z0-9_-]/g, '-').replace(/^-+/, '').slice(0, 48) || 'chat'}-${createHash('sha256').update(chatSession).digest('hex').slice(0, 12)}`
+/**
+ * Returns the directory of the dedicated workspace shared by all workers of one chief-of-staff chat, under the
+ * execution root. Its path is stable for the chat Session across restarts and distinct for every main Session.
+ */
+export function chatWorkspaceDirectory(chatSession: string, settings: Settings, stateDir: string): string {
+  return join(executionRoot(settings, stateDir), 'chats', chatDirectoryName(chatSession))
+}
+/**
+ * Returns the workspace directory of the chief-of-staff chat that dispatched a ticket, when that chat has a workspace.
+ * Launch keeps refusing to recreate it when it disappears.
+ */
+export function chatWorkspace(trigger: Trigger | undefined, workspaces: readonly { path: string; sessionIds: readonly string[] }[]): string | undefined {
+  const chatSession = chatSessionOf(trigger)
+  if (chatSession === undefined) return undefined
+  return workspaces.find(workspace => workspace.sessionIds.includes(chatSession))?.path
+}
+/**
+ * Reads the current title of main Session `chatSession`, from the live Session's title service when it is loaded and
+ * otherwise from the cached `title` projection in the Session list. Returns undefined until the Session has a title.
+ */
+export async function chatTitle(ctx: Context, chatSession: string): Promise<string | undefined> {
+  const liveSessions = ctx.get('sessions') as unknown as { get?(id: string): unknown } | undefined
+  const session = liveSessions?.get?.(chatSession)
+  const titleService = ctx.get('sessionTitle') as unknown as { get?(session: unknown): { title?: unknown } | undefined } | undefined
+  const live = session === undefined ? undefined : titleService?.get?.(session)?.title
+  if (typeof live === 'string' && live.trim() !== '') return live.trim()
+  const controller = ctx.sessionController as unknown as {
+    list?: (request: object, signal: AbortSignal) => Promise<{ items?: readonly { sessionId?: string; projections?: { values?: Record<string, unknown> } }[] }>
+  }
+  if (typeof controller.list !== 'function') return undefined
+  const listed = await controller.list({}, AbortSignal.timeout(5_000))
+  const title = listed.items?.find(item => item.sessionId === chatSession)?.projections?.values?.['title']
+  return typeof title === 'string' && title.trim() !== '' ? title.trim() : undefined
+}
+/**
+ * Builds a newly accepted ticket's Execution metadata: its worktree name, workspace directory, and assignment text.
+ * A ticket dispatched by a chief-of-staff chat uses that chat's dedicated workspace (`chatDirectory`); every other
+ * ticket gets a directory of its own under the execution root, named after the ticket.
+ */
 export function ticketExecution(ticket: Ticket, outcome: Extract<AssessmentOutcome, { kind: 'accept' }>, settings: Settings,
-  stateDir: string): Execution {
+  stateDir: string, chatDirectory?: string): Execution {
   const name = ticketWorktreeName(outcome.name ?? '', ticket.id)
   const source = ticket.origin.triggerId
   const note = outcome.note ? `\nRouting note (not the source request): ${outcome.note}` : ''
@@ -122,7 +173,7 @@ export function ticketExecution(ticket: Ticket, outcome: Extract<AssessmentOutco
   const assignment = ticket.mandate.strength === 'inferred' && ruleIds
     ? `Proactively accepted under ${ruleIds.join(', ')}. Scope: ${outcome.scope}.${precedence}${note}`
     : note.trim()
-  return { name, directory: join(executionRoot(settings, stateDir), name), assignment }
+  return { name, directory: chatDirectory ?? join(executionRoot(settings, stateDir), name), assignment }
 }
 /** Character limits for inline assignment and trigger text in worker messages; longer text is read via its resource. */
 const ASSIGNMENT_CHARS = 1500, TRIGGER_CHARS = 600
@@ -239,6 +290,8 @@ export class DshExecutor implements Executor {
   private readonly personal = new Map<string, string>()
   /** The timers of workers that go on after a passing failure, which dispose clears. */
   private readonly timers = new Set<ReturnType<typeof setTimeout>>()
+  /** In-flight workspace directory preparations by path, shared by concurrent launches of one chat's tickets. */
+  private readonly preparing = new Map<string, Promise<void>>()
   /** Append-only record of the shell commands workers ran and what the command policy decided for each. */
   private readonly audit: CommandAudit
   /** Registers the `launch` and `delivery` effect handlers; both are held (concurrency limit 0) while processing is paused. */
@@ -253,9 +306,16 @@ export class DshExecutor implements Executor {
     host.effects.handle('delivery', payload => this.deliverQueued(payload.ticketId), { limit: () => host.paused() ? 0 : 4, quiet: true })
     host.effects.handle('worker-length', payload => this.continueLength(payload), { limit: () => host.paused() ? 0 : 1, quiet: true })
   }
-  /** Populates a newly accepted ticket's `execution` attributes (worktree name, workspace directory, and assignment text). */
+  /**
+   * Populates a newly accepted ticket's `execution` attributes (worktree name, workspace directory, and assignment
+   * text). Tasks dispatched from a chief-of-staff chat work in the dedicated workspace of that main chat, so all its
+   * subagents are grouped there (each still has its own Session); every other ticket gets a directory of its own.
+   */
   prepare(ticket: Ticket, outcome: Extract<AssessmentOutcome, { kind: 'accept' }>): Ticket {
-    return { ...ticket, execution: ticketExecution(ticket, outcome, this.host.store.settings(), this.host.machine.stateDir) }
+    const settings = this.host.store.settings()
+    const chatSession = chatSessionOf(sourceTrigger(this.host, ticket))
+    const directory = chatSession === undefined ? undefined : chatWorkspaceDirectory(chatSession, settings, this.host.machine.stateDir)
+    return { ...ticket, execution: ticketExecution(ticket, outcome, settings, this.host.machine.stateDir, directory) }
   }
   /**
    * Runs the configured `executor.prepare` command for a new ticket workspace in its parent directory with the ticket's
@@ -291,6 +351,42 @@ export class DshExecutor implements Executor {
         })
     }
     await mkdir(directory, { recursive: true })
+  }
+  /**
+   * Makes a missing ticket workspace directory ready once for every concurrent ticket that shares it. The first ticket
+   * runs preparation; the others wait for that same preparation instead of preparing the shared directory twice.
+   */
+  private async prepareWorkspace(ticket: Ticket, source: Trigger | undefined): Promise<void> {
+    const workspace = ticket.execution?.directory ?? ''
+    const pending = this.preparing.get(workspace)
+    if (pending !== undefined) return await pending
+    const started = (async () => {
+      const info = await stat(workspace).catch(() => undefined)
+      if (info && !info.isDirectory()) throw new Error(`The workspace of ticket ${ticket.id} is a file, not a directory: ${workspace}`)
+      if (info) return
+      if (chatWorkspace(source, this.host.context.workspaceRegistry.list()) === workspace) {
+        throw new Error(`The workspace of the chat that dispatched ticket ${ticket.id} no longer exists: ${workspace}`)
+      }
+      await this.prepareDirectory(ticket)
+    })()
+    let preparation: Promise<void>
+    preparation = started.finally(() => {
+      if (this.preparing.get(workspace) === preparation) this.preparing.delete(workspace)
+    })
+    this.preparing.set(workspace, preparation)
+    await preparation
+  }
+  /**
+   * Titles a chief-of-staff chat's dedicated workspace after the main chat when the workspace still has the
+   * directory-derived default title, so a name a person gave it is never overwritten.
+   */
+  private async nameChatWorkspace(chatSession: string, workspacePath: string): Promise<void> {
+    const workspaces = this.host.context.workspaceRegistry.list()
+    const workspace = workspaces.find(item => item.path === workspacePath) ?? workspaces.find(item => sameDirectory(item.path, workspacePath))
+    if (workspace === undefined || workspace.title !== basename(workspace.path)) return
+    const title = await chatTitle(this.host.context, chatSession)
+    if (title === undefined || title === workspace.title) return
+    await workspace.setTitle(title)
   }
   /** Enqueues a `launch` effect for an accepted or resumed assignment; launches start in queue order as worker slots free up. */
   start(ticket: Ticket, assignment: Assignment): void {
@@ -462,16 +558,13 @@ export class DshExecutor implements Executor {
       return !!stored && liveTicket(stored) && latestAssignment(stored)?.id === assignment.id
     }
     const source = sourceTrigger(this.host, ticket)
+    const chatSession = chatSessionOf(source)
     const workspace = ticket.execution?.directory ?? ''
     if (!current()) return
     // Prepare the workspace directory once; an existing directory counts as already prepared, including worktrees
     // created before `prepare` commands existed. A file occupying the path is not a prepared directory.
-    const info = await stat(workspace).catch(() => undefined)
-    if (info && !info.isDirectory()) throw new Error(`The workspace of ticket ${ticket.id} is a file, not a directory: ${workspace}`)
-    if (!info) {
-      await this.prepareDirectory(ticket)
-      if (!current()) return
-    }
+    await this.prepareWorkspace(ticket, source)
+    if (!current()) return
     // The repository git config is verified on every launch, not only when the directory is first created: a
     // retry or a crash recovery reuses the directory, and its config can change between Assignments.
     await verifyDirectory(workspace, this.host.context.subprocess, this.host.lifetime)
@@ -479,6 +572,12 @@ export class DshExecutor implements Executor {
     const sessionId = workerSessionId(ticket.id)
     const agent = await this.host.sessions.ensure(sessionId, workspace, ticket.title, 'worker')
     if (!current()) return
+    if (chatSession !== undefined) {
+      await this.nameChatWorkspace(chatSession, workspace).catch((error: unknown) => {
+        this.host.context.logger.warn('dsh-superagent could not name the chat workspace: %s', String(error))
+      })
+      if (!current()) return
+    }
     // The background work of the Assignment this one replaces stops first, so its end does not clear this one's message.
     await this.stopped(ticket.id)
     if (!current()) return

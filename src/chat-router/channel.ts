@@ -1,24 +1,23 @@
-/** Sends a short brief from an archived inbox reply back to the main chat that dispatched the task. */
+/** Sends an archived inbox reply back to the main chat that dispatched the task, verbatim. */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { briefOf } from './config.ts'
 import { chatSessionFrom } from './submit.ts'
 
 export type ChatReplySender = (sessionId: string, text: string) => Promise<void>
 
 /**
  * A lightweight bridge over the existing Mode A reply files. It scans `done/*.reply.md`, pairs a reply with its archived
- * task file to recover the `chat-session` marker, and pushes a bounded brief into that main chat. The worker's full
- * transcript never leaves its own session, which is the whole point of the isolation.
+ * task file to recover the `chat-session` marker, and pushes the reply as written into that main chat. The worker's
+ * transcript stays in its own session; the result text is relayed in full, never truncated or summarized.
  */
 export class ChatReplyWatcher {
   private readonly seen = new Set<string>()
   /** Guards re-entrancy: a tick that runs past the next interval would otherwise race itself on the same file. */
   private running = false
   /** `root` is a function because the inbox Source may not be enabled when the plugin starts. */
-  constructor(private readonly root: () => string, private readonly send: ChatReplySender, private readonly max = 400) {}
+  constructor(private readonly root: () => string, private readonly send: ChatReplySender) {}
 
-  /** Returns how many new briefs were delivered. Safe to call on every poll tick; an overlapping tick is skipped. */
+  /** Returns how many new results were delivered. Safe to call on every poll tick; an overlapping tick is skipped. */
   async tick(): Promise<number> {
     if (this.running) return 0
     this.running = true
@@ -39,11 +38,11 @@ export class ChatReplyWatcher {
         try { if (existsSync(original)) sessionId = chatSessionFrom(readFileSync(original, 'utf8')) }
         catch { /* The archived task may have been removed; the reply marker is the fallback. */ }
         // The reply-file fallback trusts worker output, which external content could steer; it only runs when the
-        // archived task file is gone, and the brief carries nothing but a short result text either way.
+        // archived task file is gone, and the reply carries the worker's result text either way.
         sessionId ??= chatSessionFrom(reply)
         if (!sessionId) { this.seen.add(name); continue }
         try {
-          await this.send(sessionId, `Task result (brief):\n${briefOf(reply, this.max)}`)
+          await this.send(sessionId, `Task result:\n${reply}`)
           this.seen.add(name)
           sent++
         } catch { /* Leave it unseen so the next tick retries the delivery. */ }

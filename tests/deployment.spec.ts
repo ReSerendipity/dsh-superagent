@@ -49,7 +49,7 @@ describe('configuration schema', () => {
     // `machineOf` also returns the optional declarative path and the delivery mode; both are part of the contract.
     expect({ ...read, promptMaxChars: read.promptMaxChars.get(), admissionContextMaxPages: read.admissionContextMaxPages.get(),
       admissionContextTimeoutMs: read.admissionContextTimeoutMs.get() })
-      .toEqual({ stateDir: join(dir, 'state'), mode: 'github', configPath: undefined,
+      .toEqual({ stateDir: join(dir, 'state'), mode: 'local', configPath: undefined,
         promptMaxChars: 100000, admissionContextMaxPages: 10, admissionContextTimeoutMs: 15000 })
     expect(() => Config(minimal({ stateDir: 'relative/dir' }))).toThrow()
     expect(() => Config(minimal({ stateDir: '~/dir' }))).toThrow()
@@ -144,7 +144,7 @@ describe('setup', () => {
   })
 })
 
-describe('local mode', () => {
+describe('local-only deployment', () => {
   it('runs with no repository and no agent account', () => {
     const deployed = localDeployment(machineOf(Config(minimal({ mode: 'local' }))))
     expect(deployed.mode).toBe('local')
@@ -152,8 +152,13 @@ describe('local mode', () => {
     // Workers commit with `user.useConfigOnly`, so an identity has to exist; this one never reaches GitHub.
     expect(deployed.github).toEqual({ cli: '', login: '', noreply: 'superagent@localhost' })
   })
-  it('defaults to github, so an installation that already polls a repository is unchanged', () => {
-    expect(machineOf(Config(minimal())).mode).toBe('github')
+  it('defaults to local, so a fresh install needs no mode configured', () => {
+    expect(machineOf(Config(minimal())).mode).toBe('local')
+  })
+  it('accepts the legacy mode key but always runs local: GitHub delivery was removed', () => {
+    // Old profiles that still say `mode: github` keep starting, but they no longer get a GitHub deployment.
+    expect(machineOf(Config(minimal({ mode: 'github' }))).mode).toBe('local')
+    expect(machineOf(Config(minimal({ mode: 'local' }))).mode).toBe('local')
   })
   it('rejects a mode it does not know instead of guessing', () => {
     expect(() => Config(minimal({ mode: 'offline' }))).toThrow()

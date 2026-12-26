@@ -85,7 +85,10 @@ export const SourcePolicySchema = z.object({ allowed: z.array(AllowedSchema).def
 export type SourcePolicy = z.infer<typeof SourcePolicySchema>
 export const PolicyConfigSchema = z.object({
   rules: z.array(RuleSchema).refine(rules => new Set(rules.map(rule => rule.id)).size === rules.length, 'Duplicate rule IDs').default(DEFAULT_RULES),
-  sources: z.record(z.string().regex(/^[a-z][a-z0-9-]*$/), SourcePolicySchema).default({}),
+  // Out of the box the local inbox is the only Source, and the operator's own file drops (`local`, the inbox's default
+  // actor) may originate work. A deployment that stores its own policy keeps exactly that policy.
+  sources: z.record(z.string().regex(/^[a-z][a-z0-9-]*$/), SourcePolicySchema)
+    .default(() => ({ inbox: SourcePolicySchema.parse({ allowed: [{ id: 'local', name: '本机' }] }) })),
 }).strict()
 export const EvalConfigSchema = z.object({
   mode: z.enum(['off', 'observe', 'auto']).default('observe'),

@@ -1,26 +1,26 @@
 {
   "sources": {
-    "github": {
+    "inbox": {
       "enabled": true,
       "config": {
-        "repository": "<owner>/<name>",
-        "cli": "C:/path/to/gh/bin/gh.exe",
-        "pollSeconds": 60,
-        "observeIssues": false,
-        "observeComments": false
+        "inboxDir": "",
+        "actor": "local",
+        "pollSeconds": 10
       }
     }
   },
   "policy": {
     "sources": {
-      "github": {
-        "allowed": [{ "id": "<github-login>" }],
-        "bots": [{ "id": "dependabot[bot]" }]
+      "inbox": {
+        "allowed": [{ "id": "local", "name": "本机" }]
       }
     }
   },
+  "chatRouter": {
+    "enabled": true,
+    "reply": { "mode": "full" }
+  },
   "executor": {
-    "prepare": "C:/path/to/prepare-ticket.cmd",
     "maxWorkers": 2
   }
 }

@@ -62,7 +62,7 @@ import type { ResourceHost } from './resources.ts'
 import { mainTools, type MainToolsHost } from './tools/main.ts'
 import { executorTools, type ExecutorToolsHost } from './tools/executor.ts'
 import { CHAT_ROUTER_PROMPT, type ChatRouterHost } from '../chat-router/host.ts'
-import { briefOf, rosterOf, teamRole } from '../chat-router/config.ts'
+import { rosterOf, teamRole } from '../chat-router/config.ts'
 import { chatRouterTools, type DispatchedTask } from '../chat-router/tools.ts'
 import { submitChatTicket } from '../chat-router/submit.ts'
 import { ChatReplyWatcher } from '../chat-router/channel.ts'
@@ -285,18 +285,18 @@ export class Runtime extends Service implements SourceHost {
       this.publishStatus('starting')
       this.statusTimer = setInterval(() => { this.publishStatus('running') }, INSTANCE_STATUS_INTERVAL_MS)
       this.statusTimer.unref?.()
-      // Mode A reply files are the bridge back to the main chat that dispatched a task: only a bounded brief is sent.
+      // Mode A reply files are the bridge back to the main chat that dispatched a task: the reply is relayed in full.
       // `queue`, not `steer`: a chat that dispatched and then finished its turn is idle, and steer only reaches a
-      // running turn - the brief was silently dropped for exactly the normal "dispatch, wait, hear back" sequence.
-      const briefs = new ChatReplyWatcher(chatInboxRoot, async (sessionId, text) => {
-        try { await sessions.prompt(sessionId, `chat-brief:${key(text)}`, text, 'queue') }
+      // running turn - the result was silently dropped for exactly the normal "dispatch, wait, hear back" sequence.
+      const replies = new ChatReplyWatcher(chatInboxRoot, async (sessionId, text) => {
+        try { await sessions.prompt(sessionId, `chat-result:${key(text)}`, text, 'queue') }
         catch { /* The main chat may have been closed; the reply itself stays archived under done/. */ }
       })
-      const briefTimer = setInterval(() => {
-        if (store.settings().chatRouter.reply.mode === 'brief') void briefs.tick().catch(() => {})
+      const replyTimer = setInterval(() => {
+        if (store.settings().chatRouter.reply.mode === 'full') void replies.tick().catch(() => {})
       }, 5000)
-      briefTimer.unref?.()
-      this.disposers.push(() => clearInterval(briefTimer))
+      replyTimer.unref?.()
+      this.disposers.push(() => clearInterval(replyTimer))
     } catch (error) {
       // Release the database and state lock if initialization fails so an in-process restart can reacquire them.
       try { opened?.close() } finally { release() }
@@ -372,8 +372,9 @@ export class Runtime extends Service implements SourceHost {
     return { triggerId: trigger.id, ...(decision.ticketId ? { ticketId: decision.ticketId } : {}), result }
   }
   /**
-   * Report a dispatched task's ending back to the chat that dispatched it, as a bounded brief. The worker's own
-   * transcript stays in its Session; the chat gets the outcome and the report summary, so it never has to poll.
+   * Report a dispatched task's ending back to the chat that dispatched it, with the worker's result verbatim. The
+   * worker's own transcript stays in its Session; the chat gets the outcome and the full report summary, so it never
+   * has to poll and nothing the worker wrote is shortened.
    */
   private reportToChat(ticketId: string, outcome: string, ticket: Ticket | undefined, sessions: Sessions): void {
     // The in-memory map covers the common case; a restart between dispatch and end falls back to the persisted
@@ -382,14 +383,14 @@ export class Runtime extends Service implements SourceHost {
       ?? (ticket !== undefined ? this.store.triggers.get(ticket.origin.triggerId)?.meta.chatSession : undefined)) as string | undefined
     if (!chatSession) return
     this.chatTickets.delete(ticketId)
-    const summary = ticket?.assignments.at(-1)?.report?.summary?.trim()
-    const text = summary
-      ? `Task ${ticketId} ended (${outcome}):\n${briefOf(summary, 400)}`
+    const summary = ticket?.assignments.at(-1)?.report?.summary
+    const text = summary?.trim()
+      ? `Task ${ticketId} ended (${outcome}):\n${summary}`
       : `Task ${ticketId} ended (${outcome}) without a report.`
     // `queue`, not `steer`: a chat that dispatched and then finished its turn is idle, and steer only reaches a
-    // running turn — the brief was silently dropped for exactly the normal "dispatch, wait, hear back" sequence.
-    void sessions.prompt(chatSession, `chat-brief:${ticketId}`, text, 'queue')
-      .catch(error => { console.warn('dsh-superagent: cannot deliver the task brief', error) })
+    // running turn — the result was silently dropped for exactly the normal "dispatch, wait, hear back" sequence.
+    void sessions.prompt(chatSession, `chat-result:${ticketId}`, text, 'queue')
+      .catch(error => { console.warn('dsh-superagent: cannot deliver the task result', error) })
   }
   checkSetup(): void { this.setup.check() }
   receive(trigger: Trigger): ReceiveResult { return this.passes.receive(trigger) }

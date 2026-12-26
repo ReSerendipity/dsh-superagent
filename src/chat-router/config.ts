@@ -51,9 +51,9 @@ export const ChatRouterSettingsSchema = z.object({
     maxParallel: z.number().int().min(1).max(8).default(3),
   }).default({ preset: 'standard', maxParallel: 3 }),
   reply: z.object({
-    mode: z.enum(['brief', 'none']).default('brief'),
-    onProgress: z.boolean().default(false),
-  }).default({ mode: 'brief', onProgress: false }),
+    /** `full` relays the worker's result verbatim; `brief` is the legacy name for the same behaviour and reads as `full`. */
+    mode: z.preprocess(mode => mode === 'brief' ? 'full' : mode, z.enum(['full', 'none'])).default('full'),
+  }).default({ mode: 'full' }),
   /** Named roles a chief of staff may dispatch to; empty (the default) leaves dispatch exactly as it was. */
   team: TeamSchema.default({ roles: [] }),
 }).strict()
@@ -70,16 +70,6 @@ export function allowedChatTools(settings: ChatRouterSettings): string[] {
     case 'standard': return [...CHAT_TOOLS, ...READ_TOOLS]
     case 'custom': return [...new Set([...CHAT_TOOLS, ...settings.tools.allow])]
   }
-}
-
-/** Trims a worker report to a short brief. The full transcript deliberately stays in the worker session. */
-export function briefOf(text: string, max = 400): string {
-  const clean = text.replace(/\r/g, '').split('\n').map(line => line.trim()).filter(Boolean).join('\n')
-  if (clean.length <= max) return clean
-  // Cut on whole characters: a split surrogate pair would end the brief in a lone half.
-  let cut = clean.slice(0, max)
-  if (/[\uD800-\uDBFF]$/.test(cut) && /^[\uDC00-\uDFFF]/.test(clean.slice(max, max + 1))) cut = cut.slice(0, -1)
-  return `${cut}\n…(truncated; the full report stays in the worker session)`
 }
 
 /** The role a chief-of-staff chat may dispatch to by id, or `undefined` when the roster has no such role. */

@@ -55,7 +55,17 @@
             "instruction": "Explicit implementation requests for local spacing, alignment, overflow or styling, with a specified target or an objectively established existing standard/correct state to restore. Locating an element or calling it inconsistent, unattractive or hard to understand does not establish a target. Do not invent visual style, information hierarchy, rendering or interaction decisions. No redesign, new interaction or behavior. A known spacing defect does not authorize adjacent undefined restyling; assess only a clearly separable authorized scope. If direction or scope is unsettled, observe only: no acknowledgement, worker or unsolicited question."
           }
         ],
-        "sources": {}
+        "sources": {
+          "inbox": {
+            "allowed": [
+              {
+                "id": "local",
+                "name": "本机"
+              }
+            ],
+            "admission": {}
+          }
+        }
       },
       "type": "object",
       "properties": {
@@ -106,7 +116,17 @@
           }
         },
         "sources": {
-          "default": {},
+          "default": {
+            "inbox": {
+              "allowed": [
+                {
+                  "id": "local",
+                  "name": "本机"
+                }
+              ],
+              "admission": {}
+            }
+          },
           "type": "object",
           "propertyNames": {
             "type": "string",
@@ -504,26 +524,6 @@
       "additionalProperties": false
     },
     "chatRouter": {
-      "default": {
-        "enabled": false,
-        "scope": "allNewChats",
-        "tools": {
-          "preset": "standard",
-          "allow": []
-        },
-        "forceDispatch": true,
-        "worker": {
-          "preset": "standard",
-          "maxParallel": 3
-        },
-        "reply": {
-          "mode": "brief",
-          "onProgress": false
-        },
-        "team": {
-          "roles": []
-        }
-      },
       "type": "object",
       "properties": {
         "enabled": {
@@ -591,23 +591,14 @@
           }
         },
         "reply": {
-          "default": {
-            "mode": "brief",
-            "onProgress": false
-          },
           "type": "object",
           "properties": {
             "mode": {
-              "default": "brief",
               "type": "string",
               "enum": [
-                "brief",
+                "full",
                 "none"
               ]
-            },
-            "onProgress": {
-              "default": false,
-              "type": "boolean"
             }
           }
         },

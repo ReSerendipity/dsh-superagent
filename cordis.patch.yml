@@ -4,16 +4,13 @@
 - insert:
     - id: dsh-superagent
       name: '@reserendipity/dsh-superagent'
-    - id: dsh-superagent-github
-      name: '@reserendipity/dsh-superagent/github-watch'
     # Optional Feishu Source; requires configuring a bot CLI after enabling.
     - id: dsh-superagent-feishu
       name: '@reserendipity/dsh-superagent/feishu-watch'
       disabled: true
-    # Mode A Source: a local inbox directory whose files become tickets, so one GitHub account suffices. Enable it in a profile.
+    # The local inbox is the default Source: a dropped .md file becomes a ticket and the result lands in done/.
     - id: dsh-superagent-inbox
       name: '@reserendipity/dsh-superagent/inbox-watch'
-      disabled: true
     # The agent preset of every Executor Session (WORKER_PRESET in src/app/sessions.ts); the main Session has its own, below.
     # It is DSH's `standard` preset with only what a worker needs, and a shell whose foreground command moves to a background job
     # after 5 seconds, so a long command does not hold back a person's message, which the Session takes at its next step. Left

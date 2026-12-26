@@ -12,6 +12,7 @@ export async function apply(ctx: Context, config: DeploymentConfig): Promise<voi
   // explicit `stateDir` still wins, so existing deployments keep their directory.
   const stateDir = defaultStateDir((ctx.get('profileContext') as { name?: string } | undefined)?.name)
   const machine = machineOf(config, stateDir)
+  if (config.mode === 'github') ctx.logger.warn('dsh-superagent: the GitHub delivery mode has been removed; this deployment runs local (inbox and ticket-branch commits only)')
   if (config.stateDir === undefined) ctx.logger.info('dsh-superagent: no stateDir configured; using the per-profile default %s', machine.stateDir)
   // The management panel provides its own settings UI, so disable DSH's auto-generated settings page.
   ctx.inject(['settings'], child => { child.effect(() => child.settings.configure({ auto: false }, ctx.fiber)) })

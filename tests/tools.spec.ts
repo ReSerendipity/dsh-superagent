@@ -412,7 +412,7 @@ it('shows a candidate with its thread\'s tickets open first, the tickets it reac
   expect(relaysOf('candidate').at(-1)).toMatchObject({ related_tickets: [], tickets_total: 0, referenced_tickets: [{ ticket_id: a.id }] })
 })
 
-it('relays a worker\'s report with its ticket card and the start of its summary, and a question with the card alone', async () => {
+it('relays a worker\'s report with its ticket card and the full summary, and a question with the card alone', async () => {
   const { ticket, trigger, sessionId } = await h.acceptedTicket(feishu('1', '@bot 修一下回归'))
   await h.runTool(sessionId, 'orchestrator_report', { state: 'progress', summary: 'Needs a decision.', human_action: 'Desktop too?' })
   await h.runtime.idle()
@@ -422,9 +422,11 @@ it('relays a worker\'s report with its ticket card and the start of its summary,
   await h.runTool(sessionId, 'orchestrator_report', { state: 'ready', summary, human_action: null })
   await h.runtime.idle()
   const report = relaysOf('worker_report').at(-1)!
-  expect(report).toMatchObject({ ticket: { ticket_id: ticket.id, title: ticket.title }, trigger_id: trigger.id, state: 'ready', chars: summary.length,
+  expect(report).toMatchObject({ ticket: { ticket_id: ticket.id, title: ticket.title }, trigger_id: trigger.id, state: 'ready',
     read: `ticket/${ticket.id}/result` })
-  expect(String(report.summary)).toBe(summary.slice(0, 600))
+  // The main Session receives the result verbatim: no 600-character slice and no `chars` truncation marker.
+  expect(String(report.summary)).toBe(summary)
+  expect(report).not.toHaveProperty('chars')
   expect(report.ticket).not.toHaveProperty('preview')
   // The end of the ticket, which the ready report brought, comes with its card.
   expect(notices().at(-1)).toMatchObject({ ticket_ended: { ticket_id: ticket.id, state: 'completed' } })
@@ -503,15 +505,21 @@ it('gives a worker the other messages of the request its ticket was accepted fro
   expect(await h.runTool(`worker-${ticket.id}`, 'orchestrator_read', { resource: `trigger/${other}` })).toMatchObject({ trigger_id: other })
 })
 
-it('briefs the dispatching chat of an ended task even when a restart lost the in-memory mapping', async () => {
-  const { ticket } = await h.acceptedTicket({ ...feishu('9', '@bot dispatch this'), meta: { chatSession: 'chat-x', dispatchedBy: 'chat-router' } })
+it('delivers the full result to the dispatching chat even when a restart lost the in-memory mapping', async () => {
+  const { ticket, sessionId } = await h.acceptedTicket({ ...feishu('9', '@bot dispatch this'), meta: { chatSession: 'chat-x', dispatchedBy: 'chat-router' } })
+  const summary = `## Final answer\n\n${'Detailed document line.\n'.repeat(120)}`
+  await h.runTool(sessionId, 'orchestrator_report', { state: 'ready', summary })
   // A restart between dispatch and end empties the map; the persisted Trigger meta names the chat again.
   const internals = h.runtime as unknown as { chatTickets: Map<string, string>;
     reportToChat(ticketId: string, outcome: string, ticket: Ticket | undefined, sessions: Sessions): void }
   internals.chatTickets.clear()
   const prompt = vi.spyOn(h.runtime.sessions, 'prompt').mockResolvedValue(undefined)
   internals.reportToChat(ticket.id, 'completed', h.runtime.store.tickets.get(ticket.id), h.runtime.sessions)
-  expect(prompt).toHaveBeenCalledWith('chat-x', `chat-brief:${ticket.id}`, expect.stringContaining(`Task ${ticket.id}`), 'queue')
+  expect(prompt).toHaveBeenCalledWith('chat-x', `chat-result:${ticket.id}`, expect.stringContaining(`Task ${ticket.id}`), 'queue')
+  const text = String(prompt.mock.calls.at(-1)?.[2])
+  // The entire final answer crosses over, not the old 400-character brief.
+  expect(text).toContain(summary)
+  expect(text).not.toContain('truncated')
 })
 
 it('keeps object tool output as it is and wraps primitives, arrays and absent values in a result field', () => {

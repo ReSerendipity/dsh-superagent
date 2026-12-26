@@ -48,8 +48,12 @@ it('keeps its header honest about the optional stateDir, which a fresh install r
 
 it('defines the worker preset Executor Sessions run under, with a shell that moves long commands to the background', async () => {
   const rows = await patched()
-  expect(rows.map(row => row.id)).toEqual(['storage-json', 'session-persistence-jsonl', 'dsh-superagent', 'dsh-superagent-github', 'dsh-superagent-feishu', 'dsh-superagent-inbox',
+  expect(rows.map(row => row.id)).toEqual(['storage-json', 'session-persistence-jsonl', 'dsh-superagent', 'dsh-superagent-feishu', 'dsh-superagent-inbox',
     'dsh-superagent-worker-preset', 'dsh-superagent-router-preset'])
+  // Out of the box only the local inbox Source is mounted: no GitHub Source row, and the inbox is not disabled.
+  expect(rows.some(row => row.id === 'dsh-superagent-github')).toBe(false)
+  expect(rows.find(row => row.id === 'dsh-superagent-inbox')?.disabled).toBeUndefined()
+  expect(rows.find(row => row.id === 'dsh-superagent-feishu')?.disabled).toBe(true)
   const preset = presetOf(rows, WORKER_PRESET)
   expect(preset.id).toBe(WORKER_PRESET)
   const plugins = flat(preset.plugins)

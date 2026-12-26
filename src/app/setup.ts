@@ -111,7 +111,14 @@ export class Setup {
       if (!atLeast || Number(atLeast[1]) * 100 + Number(atLeast[2]) < 228) {
         throw new SetupError('gitUnavailable', { output: version.trim() || 'git --version produced nothing' })
       }
-      return this.applyEnvironmentFor(local, settings)
+      // The optional Feishu bot is independent of GitHub; resolve it here too now that local is the default mode.
+      const feishu = await resolveFeishuBot(machine, settings.sources.feishu?.config, probe).catch((error: unknown) => {
+        if (!(error instanceof SetupError)) throw error
+        this.feishuProblem = error.problem
+        context.logger.warn('dsh-superagent leaves Feishu out: %s', error.message)
+        return undefined
+      })
+      return this.applyEnvironmentFor({ ...local, ...(feishu ? { feishu } : {}) }, settings)
     }
     // Several GitHub Sources are describable now (an instance names its kind), but one deployment is still resolved
     // per process: refusing is better than silently serving one repository with another instance's account.

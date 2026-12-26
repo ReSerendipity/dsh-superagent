@@ -1,6 +1,6 @@
-import { S as $strip, _ as output, b as $loose, c as ZodObject, d as ZodRecord, f as ZodString, g as ZodUnknown, i as ZodEnum, l as ZodOptional, m as ZodType, n as ZodBoolean, o as ZodNullable, p as ZodTransform, r as ZodDefault, s as ZodNumber, t as ZodArray, u as ZodPipe, v as $ZodTypeInternals, x as $strict, y as $catchall } from "./schemas-2-UC6LY4.js";
+import { _ as $ZodTypeInternals, b as $strict, c as ZodObject, d as ZodRecord, f as ZodString, g as output, h as ZodUnknown, i as ZodEnum, l as ZodOptional, n as ZodBoolean, o as ZodNullable, p as ZodType, r as ZodDefault, s as ZodNumber, t as ZodArray, u as ZodPreprocess, v as $catchall, x as $strip } from "./schemas-Be9hNd7U.js";
 import { F as Thread, I as ThreadFact, R as ThreadRef, S as ChannelRef, U as Trigger, h as SourceScope, l as OutboundMessage, lt as Deployment, m as ScopeResult, t as ReceiveResult, v as AdmissionCell, z as Ticket } from "./intake-HLlhGfwc.js";
-import { Context } from "@deepseek-ai/cordis";
+import "@deepseek-ai/cordis";
 import "@deepseek-ai/dsh-llm";
 import { Agent } from "@deepseek-ai/dsh-agent";
 interface Tally {
@@ -159,11 +159,10 @@ declare const SettingsSchema: ZodObject<{
       maxParallel: ZodDefault<ZodNumber>;
     }, $strip>>;
     reply: ZodDefault<ZodObject<{
-      mode: ZodDefault<ZodEnum<{
-        brief: "brief";
+      mode: ZodDefault<ZodPreprocess<ZodEnum<{
+        full: "full";
         none: "none";
-      }>>;
-      onProgress: ZodDefault<ZodBoolean>;
+      }>, unknown>>;
     }, $strip>>;
     team: ZodDefault<ZodObject<{
       roles: ZodDefault<ZodArray<ZodObject<{
@@ -293,8 +292,7 @@ declare class SourceRegistry implements SourceScope {
         maxParallel: number;
       };
       reply: {
-        mode: "brief" | "none";
-        onProgress: boolean;
+        mode: "full" | "none";
       };
       team: {
         roles: {
@@ -389,8 +387,7 @@ declare class SourceRegistry implements SourceScope {
         maxParallel: number;
       };
       reply: {
-        mode: "brief" | "none";
-        onProgress: boolean;
+        mode: "full" | "none";
       };
       team: {
         roles: {
@@ -497,8 +494,7 @@ declare class SourceRegistry implements SourceScope {
         maxParallel: number;
       };
       reply: {
-        mode: "brief" | "none";
-        onProgress: boolean;
+        mode: "full" | "none";
       };
       team: {
         roles: {
@@ -600,8 +596,7 @@ declare class SourceRegistry implements SourceScope {
         maxParallel: number;
       };
       reply: {
-        mode: "brief" | "none";
-        onProgress: boolean;
+        mode: "full" | "none";
       };
       team: {
         roles: {
@@ -699,8 +694,7 @@ declare class SourceRegistry implements SourceScope {
         maxParallel: number;
       };
       reply: {
-        mode: "brief" | "none";
-        onProgress: boolean;
+        mode: "full" | "none";
       };
       team: {
         roles: {
@@ -811,8 +805,7 @@ declare class SourceRegistry implements SourceScope {
         maxParallel: number;
       };
       reply: {
-        mode: "brief" | "none";
-        onProgress: boolean;
+        mode: "full" | "none";
       };
       team: {
         roles: {
@@ -908,8 +901,7 @@ declare class SourceRegistry implements SourceScope {
         maxParallel: number;
       };
       reply: {
-        mode: "brief" | "none";
-        onProgress: boolean;
+        mode: "full" | "none";
       };
       team: {
         roles: {
@@ -972,123 +964,6 @@ declare module '@deepseek-ai/cordis' {
     'agent-preset/selected'(sessionId: string, agentPreset: string): void;
   }
 }
-declare const PullSchema: ZodObject<{
-  title: ZodOptional<ZodString>;
-  state: ZodString;
-  html_url: ZodString;
-  user: ZodPipe<ZodNullable<ZodObject<{
-    login: ZodString;
-    type: ZodOptional<ZodString>;
-  }, $loose>>, ZodTransform<{
-    [x: string]: unknown;
-    login: string;
-    type?: string | undefined;
-  }, {
-    [x: string]: unknown;
-    login: string;
-    type?: string | undefined;
-  } | null>>;
-  body: ZodOptional<ZodNullable<ZodString>>;
-  created_at: ZodOptional<ZodString>;
-  merged: ZodOptional<ZodBoolean>;
-  merged_at: ZodOptional<ZodNullable<ZodString>>;
-  closed_at: ZodOptional<ZodNullable<ZodString>>;
-  auto_merge: ZodOptional<ZodUnknown>;
-  head: ZodObject<{
-    sha: ZodString;
-    ref: ZodString;
-    repo: ZodOptional<ZodNullable<ZodObject<{
-      full_name: ZodString;
-    }, $loose>>>;
-  }, $loose>;
-}, $loose>;
-type Pull = output<typeof PullSchema> & {
-  number: number;
-};
-/**
- * A GitHub comment or review; a review carries `state` and `commit_id`, and an inline review comment carries its file,
- * line, diff hunk, and `in_reply_to_id` (the root comment ID of its review thread).
- */
-declare const CommentSchema: ZodObject<{
-  id: ZodNumber;
-  body: ZodOptional<ZodNullable<ZodString>>;
-  user: ZodPipe<ZodNullable<ZodObject<{
-    login: ZodString;
-    type: ZodOptional<ZodString>;
-  }, $loose>>, ZodTransform<{
-    [x: string]: unknown;
-    login: string;
-    type?: string | undefined;
-  }, {
-    [x: string]: unknown;
-    login: string;
-    type?: string | undefined;
-  } | null>>;
-  html_url: ZodOptional<ZodNullable<ZodString>>;
-  created_at: ZodOptional<ZodNullable<ZodString>>;
-  updated_at: ZodOptional<ZodNullable<ZodString>>;
-  submitted_at: ZodOptional<ZodNullable<ZodString>>;
-  state: ZodOptional<ZodNullable<ZodString>>;
-  commit_id: ZodOptional<ZodNullable<ZodString>>;
-  path: ZodOptional<ZodNullable<ZodString>>;
-  line: ZodOptional<ZodNullable<ZodNumber>>;
-  original_line: ZodOptional<ZodNullable<ZodNumber>>;
-  diff_hunk: ZodOptional<ZodNullable<ZodString>>;
-  in_reply_to_id: ZodOptional<ZodNullable<ZodNumber>>;
-}, $loose>;
-type GithubComment = output<typeof CommentSchema>;
-interface PullRef {
-  number: number;
-  isPr: boolean;
-  url?: string;
-  prAuthor?: string;
-}
-/** Builds a trigger for a comment or review; text is empty for a bodyless comment or a `COMMENTED` review without a body. */
-declare function commentTrigger(comment: GithubComment, ref: PullRef, kind: 'conversation' | 'inline' | 'review', agent: string): Trigger;
-declare const GithubConfigSchema: ZodObject<{
-  repository: ZodDefault<ZodString>;
-  cli: ZodDefault<ZodString>;
-  pollSeconds: ZodDefault<ZodNumber>;
-  failuresBeforeError: ZodDefault<ZodNumber>;
-  observeIssues: ZodDefault<ZodBoolean>;
-  observePulls: ZodDefault<ZodBoolean>;
-  observeComments: ZodDefault<ZodBoolean>;
-  observeCi: ZodDefault<ZodBoolean>;
-}, $strict>;
-type GithubConfig = output<typeof GithubConfigSchema>;
-declare const githubKind: SourceKind<GithubConfig>;
-declare const name = "dsh-superagent-github";
-declare const inject: string[];
-declare function apply(ctx: Context): void;
-/** Returns an error health once `failures` consecutive polls fail, or undefined so a single network interruption stays quiet. */
-declare function pollFailure(failures: number, threshold: number, error: unknown): Health | undefined;
-interface Round {
-  started: string;
-  signal?: AbortSignal | undefined;
-  pulls: Map<number, Promise<Pull>>;
-  read: Set<number>;
-  failures: string[];
-  dropped: number[];
-  abandoned: number[];
-  tally: Tally;
-}
-interface Retry {
-  since: string;
-  pr: boolean;
-  failedAt?: string;
-  attempts?: number;
-}
-/**
- * One polling round: notifications, then observed repository streams, then the PRs of open tickets with their CI, then
- * subscribed Threads. Each step and each Issue, PR, or Thread fails independently so all steps run before the round fails.
- * Other read failures (including 404) fail the round toward the error threshold, whereas deleted (410) or abandoned
- * (24h+) threads are recorded only on the thread and in health detail.
- * @returns the polling interval requested by GitHub, in seconds.
- */
-declare function pollRound(ctx: SourceContext, signal?: AbortSignal): Promise<number>;
-declare function pollTicketPulls(ctx: SourceContext, signal?: AbortSignal, round?: Round): Promise<void>;
-/** Polls subscribed Issue and PR Threads not already read in this round; a deleted (410) Issue is still polled within the horizon (costing one read) and does not fail the round. */
-declare function pollThreads(ctx: SourceContext, signal?: AbortSignal, round?: Round): Promise<void>;
 /** Key of a KV record whose value has type `V`; a plain string represents an untyped key. */
 type Key<V> = string & {
   readonly __value?: V;
@@ -1388,4 +1263,4 @@ interface SourceInstance<C extends Record<string, unknown> = Record<string, unkn
   enabled: boolean;
   config: C;
 }
-export { Tally as _, Retry as a, inject as c, pollRound as d, pollThreads as f, SourceRegistry as g, commentTrigger as h, GithubConfig as i, name as l, GithubComment as m, SourceKind as n, apply as o, pollTicketPulls as p, SourceContext as r, githubKind as s, DeliveredMessage as t, pollFailure as u };
+export { Tally as a, SourceRegistry as i, SourceKind as n, SourceContext as r, DeliveredMessage as t };

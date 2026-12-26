@@ -28,11 +28,11 @@ export const Config = s.object({
     .description('Pages of thread context one assessment may read.').volatile(),
   admissionContextTimeoutMs: s.number().min(LIMITS.admissionContextTimeoutMs.min).max(LIMITS.admissionContextTimeoutMs.max).step(1)
     .default(15000).description('Time limit of one context read during an assessment, in milliseconds.').volatile(),
-  // Explicit, never inferred: whether a GitHub Source is installed cannot be told apart from a Source that has not
-  // registered yet, and guessing would either demand a repository a local-only operator does not have, or silently
-  // downgrade an installation that was meant to poll GitHub.
-  mode: s.union([s.const('github'), s.const('local')]).default('github')
-    .description('Where tickets come from: `github` (default) polls a repository; `local` runs with no GitHub Source at all, taking tickets from the inbox and delivering a commit on the ticket branch for a person to merge.'),
+  // `mode` is accepted from older profiles so an upgrade still starts, but it no longer selects a delivery route:
+  // local is the only mode and `machineOf` always returns `local`. The GitHub event Source is no longer part of the
+  // bundle; the value is kept here only to keep existing `mode: local` / `mode: github` profile patches valid.
+  mode: s.union([s.const('github'), s.const('local')]).default('local')
+    .description('Deprecated and ignored: local is the only delivery mode. Accepted so older profiles still start.'),
 })
 export type DeploymentConfig = ReturnType<typeof Config>
 export interface Machine {
@@ -66,8 +66,10 @@ export function defaultStateDir(profileName?: string): string {
 export function machineOf(config: DeploymentConfig, stateDir = defaultStateDir()): Machine {
   const unknown = Object.keys(config).filter(key => !(key in (Config.dict ?? {})))
   if (unknown.length) throw new Error(`dsh-superagent configuration has keys it does not use: ${unknown.map(key => MOVED[key] ? `${key} (now ${MOVED[key]})` : key).join(', ')}; docs/006-deployment.md lists the keys`)
-  const { stateDir: configured, configPath, promptMaxChars, admissionContextMaxPages, admissionContextTimeoutMs, mode } = config
-  return { stateDir: configured ?? stateDir, mode, configPath, promptMaxChars, admissionContextMaxPages, admissionContextTimeoutMs }
+  const { stateDir: configured, configPath, promptMaxChars, admissionContextMaxPages, admissionContextTimeoutMs } = config
+  // GitHub delivery was removed: `mode` is a compatibility key only, and every deployment takes tickets from the local
+  // inbox and delivers a commit on the ticket branch for a person to merge.
+  return { stateDir: configured ?? stateDir, mode: 'local', configPath, promptMaxChars, admissionContextMaxPages, admissionContextTimeoutMs }
 }
 
 export const GithubAccountsSchema = z.object({

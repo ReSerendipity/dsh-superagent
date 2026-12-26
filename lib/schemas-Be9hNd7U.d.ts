@@ -1261,6 +1261,19 @@ interface $ZodPipe<A extends SomeType = $ZodType, B extends SomeType = $ZodType>
   _zod: $ZodPipeInternals<A, B>;
 }
 declare const $ZodPipe: $constructor<$ZodPipe>;
+interface $ZodPreprocessDef<B extends SomeType = $ZodType, I = unknown> extends $ZodPipeDef<$ZodTransform<unknown, I>, B> {
+  in: $ZodTransform<unknown, I>;
+  out: B;
+}
+interface $ZodPreprocessInternals<B extends SomeType = $ZodType, I = unknown> extends $ZodPipeInternals<$ZodTransform<unknown, I>, B> {
+  def: $ZodPreprocessDef<B, I>;
+  optin: B["_zod"]["optin"];
+  optout: B["_zod"]["optout"];
+}
+interface $ZodPreprocess<B extends SomeType = $ZodType, I = unknown> extends $ZodPipe<$ZodTransform<unknown, I>, B> {
+  _zod: $ZodPreprocessInternals<B, I>;
+}
+declare const $ZodPreprocess: $constructor<$ZodPreprocess>;
 interface $ZodReadonlyDef<T extends SomeType = $ZodType> extends $ZodTypeDef {
   type: "readonly";
   innerType: T;
@@ -2160,9 +2173,15 @@ interface ZodPipe<A extends SomeType = $ZodType, B extends SomeType = $ZodType> 
   out: B;
 }
 declare const ZodPipe: $constructor<ZodPipe>;
+interface ZodPreprocess<B extends SomeType = $ZodType, I = unknown> extends ZodPipe<$ZodTransform<unknown, I>, B>, $ZodPreprocess<B, I> {
+  "~standard": ZodStandardSchemaWithJSON<this>;
+  _zod: $ZodPreprocessInternals<B, I>;
+  def: $ZodPreprocessDef<B, I>;
+}
+declare const ZodPreprocess: $constructor<ZodPreprocess>;
 interface ZodReadonly<T extends SomeType = $ZodType> extends _ZodType<$ZodReadonlyInternals<T>>, $ZodReadonly<T> {
   "~standard": ZodStandardSchemaWithJSON<this>;
   unwrap(): T;
 }
 declare const ZodReadonly: $constructor<ZodReadonly>;
-export { $strip as S, output as _, ZodLiteral as a, $loose as b, ZodObject as c, ZodRecord as d, ZodString as f, ZodUnknown as g, ZodURL as h, ZodEnum as i, ZodOptional as l, ZodType as m, ZodBoolean as n, ZodNullable as o, ZodTransform as p, ZodDefault as r, ZodNumber as s, ZodArray as t, ZodPipe as u, $ZodTypeInternals as v, $strict as x, $catchall as y };
+export { $ZodTypeInternals as _, ZodLiteral as a, $strict as b, ZodObject as c, ZodRecord as d, ZodString as f, output as g, ZodUnknown as h, ZodEnum as i, ZodOptional as l, ZodURL as m, ZodBoolean as n, ZodNullable as o, ZodType as p, ZodDefault as r, ZodNumber as s, ZodArray as t, ZodPreprocess as u, $catchall as v, $strip as x, $loose as y };

@@ -8,6 +8,8 @@
 
 ## 1. 怎么启用
 
+> 通常**不需要**写声明式文件：新装默认就是本地模式，本地收件目录启用，`local` 发送者默认获准，状态目录按 profile 派生。下面的文件是可选的进阶用法（团队 review、多机一致、固定参数）。
+
 1. 写一个 JSON 或 YAML 文件，放在你愿意的地方（推荐随仓库：`<checkout>/superagent.settings.json` 或 `superagent.settings.yaml`；**扩展名决定解析器**：`.yaml` / `.yml` 走 YAML，其余按 JSON）。
 2. 在 profile 的机器配置里指出它的绝对路径：
 
@@ -34,16 +36,19 @@
 ```json
 {
   "sources": {
-    "github": {
+    "inbox": {
       "enabled": true,
-      "config": { "repository": "acme/widgets", "cli": "C:/tools/gh/bin/gh.exe" }
+      "config": { "inboxDir": "", "actor": "local", "pollSeconds": 10 }
     }
   },
   "policy": {
-    "sources": { "github": { "allowed": [{ "id": "alice" }, { "id": "bob" }] } }
+    "sources": { "inbox": { "allowed": [{ "id": "local", "name": "本机" }] } }
+  },
+  "chatRouter": {
+    "enabled": true,
+    "reply": { "mode": "full" }
   },
   "executor": {
-    "prepare": "C:/path/to/prepare-ticket.cmd",
     "maxWorkers": 3
   }
 }
@@ -53,19 +58,23 @@
 
 ```yaml
 sources:
-  github:
+  inbox:
     enabled: true
     config:
-      repository: acme/widgets
-      cli: C:/tools/gh/bin/gh.exe
+      inboxDir: ""
+      actor: local
+      pollSeconds: 10
 policy:
   sources:
-    github:
+    inbox:
       allowed:
-        - id: alice
-        - id: bob
+        - id: local
+          name: 本机
+chatRouter:
+  enabled: true
+  reply:
+    mode: full
 executor:
-  prepare: C:/path/to/prepare-ticket.cmd
   maxWorkers: 3
 ```
 
@@ -75,7 +84,7 @@ executor:
 
 | 块 | 规则 |
 |---|---|
-| `sources` | **逐键合并**：只声明 `github` 时，已安装的 `feishu` 保持原样 |
+| `sources` | **逐键合并**：只声明 `inbox` 时，已安装的 `feishu` 保持原样 |
 | `policy` | 顶层字段逐字段覆盖；`policy.sources` 逐键合并 |
 | `eval` / `executor` | 整块覆盖（该块声明的字段生效，未声明的取 schema 默认值） |
 

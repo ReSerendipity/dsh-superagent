@@ -198,9 +198,9 @@ That context supplies deployment and commands, setup readiness (`ready`, `config
 
 `DshExecutor` (`src/executor/dsh.ts`) provides one Session and directory per Ticket. `start` and `deliver` enqueue `launch` and `delivery` effects. `stop` cancels the turn through `Store.afterCommit`, so a rolled-back end does not stop the worker.
 
-`prepare(ticket, outcome)` supplies the Engine's `prepareTicket` hook: short name, directory and `ticketExecution` assignment text. `workerSessionId(ticket.id)` derives the Session id.
+`prepare(ticket, outcome)` supplies the Engine's `prepareTicket` hook: short name, directory and `ticketExecution` assignment text. A ticket dispatched by a chief-of-staff chat gets that chat's dedicated directory (`chatWorkspaceDirectory`: `<executionRoot>/chats/<safe chat prefix>-<sha256 prefix>`); all its tasks share it, with one Session each. `workerSessionId(ticket.id)` derives the Session id.
 
-`prepareDirectory` runs `executor.prepare` in the ticket's parent directory. When the deployment is `mode: local` and no prepare command is configured, it initializes the built-in local workspace instead (`src/executor/local-workspace.ts`): a repository on `agent/<name>` with an empty base commit on `main`, the placeholder identity `dsh-superagent <superagent@localhost>`, and no remote. A `github` deployment keeps the empty directory it always had.
+`prepareDirectory` runs `executor.prepare` in the ticket's parent directory. With no prepare command configured (and production deployments are always local, see `docs/026`), it initializes the built-in local workspace instead (`src/executor/local-workspace.ts`): a repository on `agent/<name>` with an empty base commit on `main`, the placeholder identity `dsh-superagent <superagent@localhost>`, and no remote. `prepareWorkspace` serializes the first preparation of one shared chat directory across concurrent launches and refuses to recreate a chat workspace that has left the workspace registry; `nameChatWorkspace` titles it after the main chat only while the title is still the directory-derived default.
 
 `WorkerSlots` reserves capacity before a launch or a delivery that wakes an idle worker. A human message can use one slot beyond `maxWorkers`, and wakes have priority over launches. `activeCount` supplies panel load.
 
@@ -374,7 +374,7 @@ Some generic modules still refer directly to GitHub or Feishu:
 | `src/executor/dsh.ts` | The DshExecutor, `WorkerSlots`, `ticketExecution`, `inputMessage` and `mandateInstructions` |
 | `src/executor/verification.ts` | Optional operator-owned checks and persisted ready-report receipts bound to the current assignment, request and Git contents |
 | `src/executor/background.ts` | A worker's background work in DeepSeek Harness, the shell jobs its Session owns (`ctx.jobs`) and its subagents (`ctx.subagents`): `runningJobs`, `untilQuiet`, `killJobs`, `collectJobs`, `stopSubagents`, `stopBackground`, `until`, and `cancelled`, the workers whose turn a stop of their subagents cancelled |
-| `src/executor/local-workspace.ts` | The built-in workspace of a `mode: local` Ticket with no `executor.prepare`: `usesLocalWorkspace` decides (local delivery and a blank command, so `github` is untouched), `localWorkspaceCommands` is the remote-free git sequence (init on `main`, the placeholder identity, an empty base commit, `agent/<name>`), and `initLocalWorkspace` runs it |
+| `src/executor/local-workspace.ts` | The built-in workspace of a local Ticket with no `executor.prepare`: `usesLocalWorkspace` decides (local delivery and a blank command), `localWorkspaceCommands` is the remote-free git sequence (init on `main`, the placeholder identity, an empty base commit, `agent/<name>`), and `initLocalWorkspace` runs it |
 | `src/infra/commands.ts` | `Commands`, the CLI transport: `run`; `api` and `pages`, limited to the configured repository and validated; `lark` as the bot; `git`. `CliError` carries the code a command's output reports, such as a GitHub HTTP status, and a command that prints nothing fails with how it ended, never with its arguments; `validItems` skips and counts the malformed items of a list |
 | `src/infra/environment.ts` | The agent's process environment: command shims, the git configuration and credential helper, `runAsWorker`, and the checks of the environment and of a Ticket's directory |
 | `src/infra/platform.ts` | The platform predicates in one place: `isWindows`, shim name/body/mode, the prepare command shell, the batch-wrapper check, the PATH delimiter, and the setup-probe environment transport |
@@ -385,7 +385,7 @@ Some generic modules still refer directly to GitHub or Feishu:
 | `src/sources/registry.ts` | `SourceRegistry` |
 | `src/sources/host.ts` | `SourceHost`, `SourceContext`, `Health`, `health` and the fixed health texts |
 | `src/sources/poll.ts` | What GitHub and Feishu polling share: `POLL_HORIZON_MS`, `polled`, `cursorAt`, and `pollThreads`, which keeps a failure on its Thread as `pollError` |
-| `src/sources/github.ts` | The GitHub kind and plugin entry, exported as `./github-watch`: a poll round of notifications, the pull requests of open Tickets with their CI, and subscribed Threads |
+| `src/sources/github.ts` | The removed GitHub Source kind: no longer built or in the default bundle; its module stays for migration and historical tests (a poll round of notifications, pull requests of open Tickets with their CI, and subscribed Threads) |
 | `src/sources/github-trigger.ts` | GitHub comments, reviews, Issue bodies and CI changes as Triggers, and GitHub addresses |
 | `src/sources/github-pull.ts` | The pull request rules: which pull requests a Ticket follows (`claimPull`, `observePull`), the closes it reports to the Engine, and `pullEndNotices`, the chat notice of a Ticket that ended merged or closed |
 | `src/sources/github-channel.ts` | The GitHub Channel: comments and review thread replies, `sent` or `gone` |
@@ -428,15 +428,15 @@ Some generic modules still refer directly to GitHub or Feishu:
 | `src/client/locales.ts` | All copy in both languages, and the glossary of [001 Domain model](001-domain.md) |
 | `src/client/client.css`, `css.d.ts` | The panel's stylesheet, loaded as text |
 
-`src/sources/github.ts`, `src/sources/feishu.ts` and `src/sources/inbox.ts` are also the entries of the three Source plugins, built by `tsdown.config.ts` and exported in `package.json` as `./github-watch`, `./feishu-watch` and `./inbox-watch`. The bundle's `cordis.patch.yml` inserts the four plugins, with Feishu and the inbox disabled.
+`src/sources/feishu.ts` and `src/sources/inbox.ts` are the entries of the two Source plugins that ship, built by `tsdown.config.ts` and exported in `package.json` as `./feishu-watch` and `./inbox-watch`. The bundle's `cordis.patch.yml` inserts the plugin, Feishu (disabled by default) and the inbox (enabled by default); the GitHub Source is no longer built, exported or inserted, and its module stays in `src/` only for migration and historical tests.
 
-| `src/chat-router/config.ts` | `chatRouter` settings schema, the three tool presets, `allowedChatTools()` and `briefOf()` |
+| `src/chat-router/config.ts` | `chatRouter` settings schema, the three tool presets, `allowedChatTools()`, `reply.mode` (`full` / `none`, legacy `brief` read as `full`) |
 | `src/chat-router/tool-groups.ts` | The tool groups the panel offers for the custom preset, with no runtime dependency |
 | `src/chat-router/match.ts` | Which ordinary main chats the feature takes over, and a thread key per chat |
 | `src/chat-router/host.ts` | The Runtime → Sessions seam and the chief-of-staff system prompt |
 | `src/chat-router/tools.ts` | `chat_dispatch`, `chat_status` and `chat_answer` |
 | `src/chat-router/submit.ts` | A dispatched task as an inbox `.md` carrying the originating chat id |
-| `src/chat-router/channel.ts` | A bounded brief from an archived reply back to the chat that dispatched it |
+| `src/chat-router/channel.ts` | The archived reply, verbatim, back to the chat that dispatched it (`Task result:` + the untruncated text) |
 | `src/client/chat-router.tsx` | The panel settings group for the presets and dispatch switches |
 | `src/client/tasks-pane.tsx` | The right-pane tab listing the tickets a chief-of-staff chat dispatched, each opening its worker Session |
 | `src/client/team.tsx` | The main-panel team board: role cards, ticket rows, metrics, search and status filters, and the empty roster's guide |
@@ -469,7 +469,7 @@ Some generic modules still refer directly to GitHub or Feishu:
 | `tests/config-file.spec.ts` | The declarative settings file: a partial overlay, record merge for Sources and Policy, a YAML file producing the same Settings as its JSON equivalent (with `$prune`), line numbers on a YAML parse or schema failure, resolution of a same-stem `.yaml` sibling, and text errors for a missing file, bad JSON or a schema failure |
 | `tests/config-watch.spec.ts` | The declarative file watcher: a save fires one callback, a neighbour file in the same directory does not, a same-stem `.yaml` sibling does, an atomic write-temp-then-rename save survives, a burst collapses into one call, and `close()` is idempotent and final |
 | `tests/config-write.spec.ts` | Panel write-back into the instance's own declarative file: a YAML change touching one key keeps its comment and the untouched keys, the loader applies the value after a restart, a hand edit (content or mtime) is refused as a conflict, an unwritable path reports a failure instead of a success, two instances write only their own files, JSON keeps its key order, and a `PUT settings/executor` through the API lands in the file |
-| `tests/local-workspace.spec.ts` | The built-in local workspace: chosen only for `local` delivery with a blank prepare command (the `github` default is untouched), a remote-free command sequence ending on `agent/<name>`, and a real git run proving the base commit, placeholder identity, empty remote list and a later signed-off worker commit |
+| `tests/local-workspace.spec.ts` | The built-in local workspace: the remote-free command sequence ending on `agent/<name>`, a real git run proving the base commit, placeholder identity, empty remote list and a later signed-off worker commit; chat workspace naming, ownership and `ticketExecution`'s shared directory |
 | `tests/config-schema.spec.ts` | The declarative file's JSON Schema: exactly the declared blocks plus `$prune`, nothing required and an unknown top-level key rejected, the committed file equal to a fresh generation (with a negative control proving that comparison can fail), and the shipped example surviving the same parse the loader applies |
 | `tests/source-instances.spec.ts` | A Source instance naming its kind: the id default, several instances of one kind selected by kind, and a kind that is not a valid id |
 | `tests/service-script-windows.spec.ts` | The Windows branch of `scripts/dsh-superagent`: its usage, the profile-scoped pidfile and control directory, exit 1 with no pids (also for a recorded pid that is gone), the intentional-stop marker, and a `--respect-stop` restart that leaves it alone |
@@ -664,7 +664,7 @@ These messages are steered into the main Session's turn:
 | --- | --- |
 | Candidate | Batch Trigger cards, Thread, `related_tickets`, `tickets_total`, `delivered_to`, referenced Tickets from Issue/PR links, `handed_back` reasons and the next action |
 | `follow_up` | One message as its Executor sees it, `replies_to`, receiving Tickets, and the reminder that Executors decide it while the main Session may only stop work |
-| `worker_report` | Ticket card, originating Trigger, state and summary up to 600 characters; `chars` and a read pointer when truncated |
+| `worker_report` | Ticket card, originating Trigger, state and the full summary verbatim (no truncation; `read` still points at `ticket/<id>/result`) |
 | `worker_attention` | Ticket card carrying the question |
 
 Other notices are injected without waking the main Session: `ticket_ended`, `settings_saved`, prompt saves, Trigger requeues, dropped Subscriptions and context follows. A settings notice names the block, changed paths and `read: settings/<block>`. The main Session receives no redundant notice for a save, requeue, unsubscribe or attach it performed itself.

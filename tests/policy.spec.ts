@@ -5,6 +5,7 @@ import type { MandateBasis } from '../src/core/index.ts'
 import { migrateSettings } from '../src/app/migration.ts'
 import { SourceRegistry } from '../src/sources/registry.ts'
 import { feishuKind } from '../src/sources/feishu.ts'
+import { inboxKind } from '../src/sources/inbox.ts'
 import { githubKind } from '../src/sources/github.ts'
 import type { Thread, Ticket, Trigger } from '../src/core/index.ts'
 
@@ -63,8 +64,24 @@ describe('gate', () => {
     expect(allowedSender(base, { source: 'github', id: 'ALICE' })).toEqual({ id: 'Alice' })
     expect(allowedSender(base, { source: 'feishu', id: 'Alice' })).toBeUndefined()
     expect(anyoneAllowed(base)).toBe(true)
-    expect(anyoneAllowed(SettingsSchema.parse({}))).toBe(false)
+    // A fresh install admits the local inbox actor by default; that default belongs to the inbox Source only.
+    expect(anyoneAllowed(SettingsSchema.parse({}))).toBe(true)
+    expect(allowedSender(SettingsSchema.parse({}), { source: 'inbox', id: 'LOCAL' })).toEqual({ id: 'local', name: '本机' })
+    expect(allowedSender(SettingsSchema.parse({}), { source: 'github', id: 'local' })).toBeUndefined()
+    expect(allowedSender(SettingsSchema.parse({}), { source: 'feishu', id: 'local' })).toBeUndefined()
   })
+  it('admits the local inbox actor out of the box with no policy configured', () => {
+    const fresh = SettingsSchema.parse({})
+    const box = new SourceRegistry(() => fresh)
+    box.register(inboxKind)
+    const local: Trigger = { id: 'i', source: 'inbox', threads: [{ source: 'inbox', id: 'task.md' }], actor: { source: 'inbox', id: 'local' },
+      human: true, addressed: 'direct', at: '', text: 'hi', meta: {} }
+    const inboxThread: Thread = { key: 'inbox:task.md', ref: { source: 'inbox', id: 'task.md' }, createdAt: '', subscriptions: [], correlated: [], pending: [], meta: {} }
+    // The inbox Source is enabled by its own schema defaults and the default Policy admits its local actor explicitly.
+    expect(box.instance('inbox')).toMatchObject({ enabled: true, config: { actor: 'local' } })
+    expect(settingsPolicy(fresh, box).gate(local, inboxThread, [])).toMatchObject({ admissible: true, strength: 'explicit', basis: { source: 'inbox', sender: '本机' } })
+  })
+
   it('assesses follow-ups on Threads with Tickets, explicit from an allowed sender and inferred from anyone else', () => {
     const quiet = { meta: { chatId: CHAT, direct: false, mentioned: false } }
     expect(policy.gate(unaddressed({ ...quiet, actor: { source: 'feishu', id: 'ou_guest' } }), thread(['ticket']), [])).toMatchObject({ admissible: true, strength: 'inferred', basis: { via: 'followup' } })
@@ -258,7 +275,7 @@ describe('settings migration', () => {
       executor: { model: null, maxWorkers: 5, lengthContinuations: 0, directory: '', prepare: '', verify: '', blockedCommands: [], commandPolicy: DEFAULT_COMMAND_POLICY,
         watchdogMinutes: 30, watchdogStallMinutes: 45, watchdogGuidance: '', routerShards: 1 },
       chatRouter: { enabled: false, scope: 'allNewChats', tools: { preset: 'standard', allow: [] }, forceDispatch: true,
-        worker: { preset: 'standard', maxParallel: 3 }, reply: { mode: 'brief', onProgress: false }, team: { roles: [] } },
+        worker: { preset: 'standard', maxParallel: 3 }, reply: { mode: 'full' }, team: { roles: [] } },
     })
     expect(migrateSettings(migrated)).toEqual(migrated)
   })

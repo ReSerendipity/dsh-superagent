@@ -69,7 +69,7 @@ export function ChatRouterSettingsPage() {
       <Section title={t('chatRouterReply')} hint={t('chatRouterReplyHint')}>
         <SegmentedControl className="dt-segmented" label={t('chatRouterReply')} value={value.reply.mode}
           onChange={mode => edit({ reply: { ...value.reply, mode } })}
-          options={(['brief', 'none'] as const).map(mode => ({ value: mode, label: t(`chatRouterReply.${mode}`) }))} />
+          options={(['full', 'none'] as const).map(mode => ({ value: mode, label: t(`chatRouterReply.${mode}`) }))} />
       </Section>
       <Field label={t('chatRouterMaxParallel')} hint={t('chatRouterMaxParallelHint')}>
         <Input type="number" min={1} max={8} required value={String(value.worker.maxParallel ?? '')}

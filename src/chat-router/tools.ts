@@ -39,7 +39,7 @@ export function chatRouterTools(host: ChatRouterToolsHost): Tool[] {
   return [
     tool({
       name: 'chat_dispatch',
-      description: 'Dispatch one or more independent tasks to isolated worker sessions. You must call this for every task; you cannot do the work yourself. Each task becomes its own ticket with its own conversation, directory and context. Return the ticket files to the person as short cards.',
+      description: 'Dispatch one or more independent tasks to isolated worker sessions. You must call this for every task; you cannot do the work yourself. Each task becomes its own ticket with its own conversation and context; tasks dispatched from this chat share a dedicated workspace created for this chat. Return the ticket files to the person as short cards.',
       schema: z.object({ tasks: z.array(TaskSchema).min(1).max(10) }).strict(),
       execute: async ({ tasks }) => {
         const results = []

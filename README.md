@@ -5,7 +5,7 @@
 [![Platform](https://img.shields.io/badge/platform-Windows%2010%2F11%20%C2%B7%20macOS%20%2F%20Linux%20%E9%80%82%E9%85%8D%E8%BF%9B%E8%A1%8C%E4%B8%AD-lightgrey)](#安装)
 [![Node](https://img.shields.io/badge/node-%5E22.19.0%20%7C%7C%20%3E%3D24-3fb950)](#安装)
 
-> **DSH-Superagent 是 DeepSeek Harness 的一个非官方插件**：把 GitHub 仓库（issue / PR / 评论 / CI）、本地收件目录或飞书群聊里的事件，变成一条条可执行的工单——每条工单在上下文隔离的 DSH 会话里完成，再把结果回贴到原处。
+> **DSH-Superagent 是 DeepSeek Harness 的一个非官方插件**：把本地收件目录或可选的飞书群聊事件，变成在上下文隔离的 DSH 会话里执行的工单，并把结果原样回投到原处。默认本地模式、开箱即用：不需要 GitHub 账号、`gh` 或仓库配置。
 >
 > **非官方产品**：上游代码与设计由 DeepSeek Harness Team 以 MIT 授权，本仓新增部分同样以 MIT 发布；归属与分工见 [NOTICE](NOTICE)。
 > 治理规范：[ReSerendipity/.github/governance](https://github.com/ReSerendipity/.github/tree/main/governance)
@@ -44,20 +44,9 @@ Git 方式装的是 `main` 当前最新提交；`dsh plugin add` 把 spec 原样
 
 显式配置优先于派生默认，所以既有部署不会挪动数据目录。可直接复制的完整示例见 [`examples/profile.cordis.patch.yml`](examples/profile.cordis.patch.yml)，它随包发出。
 
-**只用本地收件目录（`mode: local`，不配 GitHub）** 还要三件套：`mode: local`、关掉 GitHub Source、启用 inbox Source：
+**默认本地模式，开箱即用。** 本地收件目录（inbox）随包启用，默认的准入策略允许本机发送者 `local`：把 `.md` 放进 `<stateDir>/inbox/` 就是一张工单，结果写入 `done/` 下的回信文件；交付是 `agent/<工单短名>` 分支上的一次本地提交（不 push、不开 PR），由人来合并（见 [`docs/026`](docs/026-local-delivery.md)）。
 
-```yaml
-- id: dsh-superagent
-  config:
-    stateDir: C:/Users/<you>/.dsh/state/superagent
-    mode: local
-- id: dsh-superagent-github
-  disabled: true
-- id: dsh-superagent-inbox
-  disabled: false
-```
-
-收件准入名单也必须非空（面板 设置 → 评估 → 谁可以派活，加一行 `local`），否则投单会被判 `not_a_member` 并静默归档，不写回信。
+**GitHub 交付模式已移除**：不需要 GitHub 账号、`gh`、仓库名或 CLI 配置，`dsh-superagent-github` 也不再随默认 bundle 安装。旧 profile 里残留的 `mode` 仍被接受但不生效，`dsh-superagent-github` 补丁会被忽略；已有数据不清空。要改收件目录或轮询间隔，在面板 设置 → 来源 里改即可，不必写 profile 配置。
 
 tarball、本地目录、独立 profile 与常驻服务见 [WINDOWS-SETUP.md](docs/WINDOWS-SETUP.md)。发布状态：本仓自 `v0.1.0` 起建立公开基线，已发布到 npm 为 `@reserendipity/dsh-superagent`（当前版本以 npm 上的最新发布为准）；离线跑 `pnpm release:check --skip-online`（被跳过的在线检查会标成 `NOT VERIFIED`，exit 2）。
 
@@ -68,7 +57,7 @@ tarball、本地目录、独立 profile 与常驻服务见 [WINDOWS-SETUP.md](do
 
 ## 它是什么
 
-单个 Coding Agent 已经能干活，但工作单位仍是「一次会话」：并行推进多项工作时，人得手动切换、记住上下文。DSH-Superagent 把这类工作变成**可排队、可观察、可回贴的工单**：一个仓库或一个收件目录连续产出事件，程序层准入与语义层评估决定哪些变成工单，每条工单在独立目录、上下文隔离的 DSH 会话里执行，完成后回贴评论或开 Pull Request。
+单个 Coding Agent 已经能干活，但工作单位仍是「一次会话」：并行推进多项工作时，人得手动切换、记住上下文。DSH-Superagent 把这类工作变成**可排队、可观察、可回信的工单**：一个收件目录连续产出工单，程序层准入与语义层评估决定哪些变成工单，每条工单在独立目录、上下文隔离的 DSH 会话里执行，完成后把分支与完整结果报回给你。
 
 它遵循官方文章里的设计：Router 只分派不干活、Worker 隔离执行、程序与模型两级过滤、订阅直通、链式召回、外部控制回路。上游已实现的机制直接复用（例如异步子任务用 Harness 自带的 `subagent`）；与上游的逐项差异和跟随方法见 [WINDOWS-DELTA.md](docs/WINDOWS-DELTA.md)。
 
@@ -81,11 +70,11 @@ tarball、本地目录、独立 profile 与常驻服务见 [WINDOWS-SETUP.md](do
 
 | 能力 | 说明 |
 |---|---|
-| **事件源** | GitHub 的 issue / PR / 评论 / CI 结果；本地收件目录（丢 `.md` 即工单，无需 GitHub 账号）；可选飞书群聊 |
+| **事件源** | 本地收件目录（丢 `.md` 即工单，开箱即启用）；可选飞书群聊。GitHub 事件源已随 GitHub 模式移除 |
 | **判断** | 程序层准入（谁能触发、什么算请求）+ 语义层评估（含糊的消息交给模型，必要时来问你） |
-| **执行** | 每个工单一个**上下文隔离**的 DSH 会话，在独立目录里干活；完成后回贴评论或开 Pull Request |
+| **执行** | 每个工单一个**上下文隔离**的 DSH 会话，在独立目录里干活；完成后把完整结果回传到原处（本地为回信文件） |
 | **运营** | 面板实时看触发/评估/执行/健康；一行运行判读对应 CLI 退出码；Watchdog 与 Router 分片按需开启 |
-| **总管模式（可选）** | 设置 → 总管模式：新建主对话只保留派发/只读工具，任务**强制**派给独立会话的执行器，避免上下文混在一个窗口里；右侧栏「总管任务」标签实时列出派出的工单（搜索、筛选、右键停止/重试、跳回发起派发的主对话），工单结束自动回投简报。可再配置**团队角色**：派单时指定具名角色，角色指令进入该 worker 的系统提示词、角色模型播种该会话，右栏卡片带角色徽标。默认关闭，详见 [`docs/027`](docs/027-chat-router.md) |
+| **总管模式（可选）** | 设置 → 总管模式：新建主对话只保留派发/只读工具，任务**强制**派给独立会话的执行器，避免上下文混在一个窗口里；同一主对话派出的工单共用一个专属工作区；右侧栏「总管任务」标签实时列出派出的工单（搜索、筛选、右键停止/重试、跳回发起派发的主对话），工单结束自动把**完整结果原样回投**（不截断）到主对话。可再配置**团队角色**：派单时指定具名角色，角色指令进入该 worker 的系统提示词、角色模型播种该会话，右栏卡片带角色徽标。默认关闭，详见 [`docs/027`](docs/027-chat-router.md) |
 | **边界** | 插件运行期不依赖 WSL/tmux/Python；执行器按设计有完整 OS 权限——这是操作者信任模型，不是沙箱 |
 
 ![概览页：运行判读「正常」，过去 24 小时到达 6 / 接单 6，执行器 2/2](https://gcore.jsdelivr.net/gh/ReSerendipity/dsh-superagent@main/docs/assets/readme-overview-20261108.png)
@@ -95,15 +84,15 @@ tarball、本地目录、独立 profile 与常驻服务见 [WINDOWS-SETUP.md](do
 
 ## 第一次使用
 
-1. **先选路线**：**Mode B（GitHub，默认）** 适合团队与公开仓库——需要专用智能体账号与本机 `gh` 登录（派单账号 ≠ 执行账号）；**Mode A（`mode: local`）** 适合单人零 GitHub——往本地收件目录丢 `.md` 文件即派单，交付是工单分支上的一次本地提交加回信文件，人来合并（见 [`docs/026`](docs/026-local-delivery.md)）。Mode A 有两道**故意不自动翻转**的门槛：GitHub Source 必须 `disabled: true`（否则健康项卡在 `github: starting`），收件准入名单必须非空（加一行 `local`，否则投单判 `not_a_member` 静默归档、不写回信）。
-2. **接上事件源**：设置 → 来源，填仓库与 GitHub CLI（或指定本地收件目录），确认状态变成「就绪」
-3. **决定谁能触发**：设置 → 评估，把团队成员加入允许名单（名单外的人不会唤起它）
-4. **确认判断策略**：明确请求直接接单；含糊的消息走语义评估，必要时来问你
-5. **看执行与结果**：执行页看待处理工单，原 Thread 看回贴结果；需要介入时停止/继续
+1. **什么都不用配**：安装后默认本地模式；本地收件目录随包启用，默认准入名单包含本机发送者 `local`。不需要 GitHub 账号，也不需要写 profile 配置。
+2. **交一张工单**：把 `.md` 放进收件目录（默认 `<stateDir>/inbox/`，面板 设置 → 来源 会显示实际路径），或在主面板用「派一张单」。明确请求由评估确认后成为工单。
+3. **看执行与结果**：执行页看待处理工单；结果写进收件目录 `done/` 下的回信文件。需要介入时停止/继续。
+4. **可选：总管模式**：设置 → 总管模式 打开后，新建的主对话只能用 `chat_dispatch` 把任务派给独立会话的执行器。同一主对话派出的工单共享一个专属工作区（`<executionRoot>/chats/<chat>-<hash>`）；工单结束后 worker 的完整结果会**原样**回投主对话，不截断、不摘要。
+5. **可选：飞书**：在 profile 里启用 `dsh-superagent-feishu` 并配置机器人 CLI，见 [WINDOWS-SETUP.md](docs/WINDOWS-SETUP.md) 的飞书一节。
 
 模式选择器里的 `dsh-superagent 执行器` 与 `dsh-superagent 主 Session` 是插件两个 Session 角色的专用 preset，**普通对话请选「标准模式」**——preset 行没有隐藏设置，名字不是功能开关，两个都必须保留（工单执行器与主 Session 按 id 引用）。
 
-接好来源后，设置 → 来源会逐条显示每个事件源的状态：本机收件目录显示「运行中」并给出 24 小时内的到达数，未装插件的 GitHub 源显示「插件未安装」。
+设置 → 来源 会显示本机收件目录的运行状态与 24 小时内的到达数。
 
 面板第一个标签是**介绍**；第一次打开概览还会给一张三步卡（接来源 → 派一张单 → 看回信）。Watchdog 间隔与 Router 分片在 设置 → 执行 里，默认按需开启，设计与取舍见 [`docs/012`](docs/012-watchdog.md)、[`docs/017`](docs/017-independent-layer.md)。
 
@@ -130,21 +119,19 @@ tarball、本地目录、独立 profile 与常驻服务见 [WINDOWS-SETUP.md](do
 
 ## English
 
-**DSH-Superagent is an unofficial plugin for DeepSeek Harness.** It turns GitHub events (issues, pull requests, comments, CI results), a local inbox directory, or an optional Feishu group chat into tickets; each ticket runs in a context-isolated DSH session inside its own working directory and posts its result back.
+**DSH-Superagent is an unofficial plugin for DeepSeek Harness.** It turns a local inbox directory, or an optional Feishu group chat, into tickets; each ticket runs in a context-isolated DSH session inside its own working directory, delivers a local commit on its ticket branch, and returns its full result where it came from. Local mode is the default and works out of the box without a GitHub account, `gh` or repository configuration.
 
 It is built on the [deepseek-ai/dsh-superagent-prototype](https://github.com/deepseek-ai/dsh-superagent-prototype) and is **not an official DeepSeek product**; additions in this repository are MIT as well — the upstream license and copyright notice are in [NOTICE](NOTICE), the repository license in [LICENSE](LICENSE).
 
 **Install.** *Plugins → Add plugin* in the app and paste `@reserendipity/dsh-superagent`, or run `dsh plugin --profile <name> add "@reserendipity/dsh-superagent"` (the latest published version on npm). **A just-published version may not resolve yet:** pnpm 11 enables the `minimumReleaseAge` supply-chain policy by default (1 day), so a version younger than that threshold is not selected by a bare package name and the command installs the previous mature release. To install a fresh release immediately, name the version: `dsh plugin --profile <name> add "@reserendipity/dsh-superagent@<version>"`. To install the latest `main` commit instead, use `git+https://github.com/ReSerendipity/dsh-superagent.git`; `dsh plugin add` hands the spec to pnpm verbatim, and the lockfile records the commit it resolved.
 
-**Nothing to do after installing, since 0.1.5:** `stateDir` is optional. Unconfigured, the plugin derives its own directory per profile — `<DSH home>/state/<profile>-superagent` (a profile named `superagent` keeps the historical `state/superagent`) — so one backend per state directory (the `<stateDir>.lock` rule) still holds and a fresh install just works. Override it in `%USERPROFILE%\.dsh\profiles\<profile>\cordis.patch.yml` to choose a different directory (a custom path, migrated data, or a second instance); an explicit `stateDir` always wins, so existing deployments never move. A copyable example is in [`examples/profile.cordis.patch.yml`](examples/profile.cordis.patch.yml), which ships in the package.
+**Nothing to do after installing:** `stateDir` is optional. Unconfigured, the plugin derives its own directory per profile — `<DSH home>/state/<profile>-superagent` (a profile named `superagent` keeps the historical `state/superagent`) — so one backend per state directory (the `<stateDir>.lock` rule) still holds and a fresh install just works. A fresh install is local by default: the inbox Source is mounted, its local actor is on the default admission list, and delivery is a local commit on the ticket branch. Override `stateDir` in `%USERPROFILE%\.dsh\profiles\<profile>\cordis.patch.yml` to choose a different directory (a custom path, migrated data, or a second instance); an explicit `stateDir` always wins, so existing deployments never move. A copyable example is in [`examples/profile.cordis.patch.yml`](examples/profile.cordis.patch.yml), which ships in the package.
 
 **Optional — pin a build.** For a team-wide version, reproducing an issue or CI, append `#<full 40-character commit>` to the URL (`...git#<commit>`); the cost is that upgrading means editing the sha, otherwise the install stays on that old build. The repo ships built artifacts in `lib/`, so no build step is needed at install time. Requirements: Node `^22.19.0 || >=24`, DeepSeek Harness `>=0.2.1-alpha.2 <0.3.0`; one backend per state directory (lock-protected).
 
 **Honest limits.** Windows 10/11 is fully validated (Tier 1); the three-platform CI matrix is green, with Linux recorded as Tier 2 (not yet verified end to end) and macOS kept at Tier 3 (CI covers only the Node test layer, with no real-machine verification). The plugin's POSIX branches are exercised by that CI, but end-to-end runs on POSIX are still unverified. The bundle sets no platform gate, so all three platforms install, with Windows the tested one. Executors run with full OS access by design (an operator-trust model, not a sandbox); the public baseline starts at v0.1.0, published on npm as `@reserendipity/dsh-superagent`; the project is maintained by one person. The authoritative support-level and difference ledger is [docs/028-platform-support.md](docs/028-platform-support.md); differences from upstream are enumerated in [docs/WINDOWS-DELTA.md](docs/WINDOWS-DELTA.md).
 
-**First use.** Pick a route first: **Mode B (`github`, default)** needs a dedicated agent account and a signed-in `gh` on the machine (the dispatching account must differ from the agent account); **Mode A (`mode: local`)** needs neither — drop `.md` files into the inbox directory to open tickets, delivered as a local commit on the ticket branch plus a reply file, merged by a person ([`docs/026`](docs/026-local-delivery.md)). Mode A keeps two deliberately unautomated gates: the GitHub Source must be `disabled: true` (otherwise health stays at `github: starting`) and the inbox admission list must be non-empty (add a `local` row, otherwise dropped files are judged `not_a_member` and archived without a reply). Then: Settings → Sources until each source reads ready; Settings → Eval to list who may dispatch; the Execution tab to watch tickets and reply posts; pause/resume whenever you need to intervene. The `dsh-superagent 执行器` / `dsh-superagent 主 Session` entries in the mode picker are presets for the plugin's two session roles — pick **Standard** for ordinary chats; preset rows have no hide setting, and both presets are functionally required.
-
-**First use.** Pick a route first: **Mode B (`github`, default)** needs a dedicated agent account and a signed-in `gh` on the machine (the dispatching account must differ from the agent account); **Mode A (`mode: local`)** needs neither — drop `.md` files into the inbox directory to open tickets, delivered as a local commit on the ticket branch plus a reply file, merged by a person ([`docs/026`](docs/026-local-delivery.md)). Mode A keeps two deliberately unautomated gates: the GitHub Source must be `disabled: true` (otherwise health stays at `github: starting`) and the inbox admission list must be non-empty (add a `local` row, otherwise dropped files are judged `not_a_member` and archived without a reply). Then: Settings → Sources until each source reads ready; Settings → Eval to list who may dispatch; the Execution tab to watch tickets and reply posts; pause/resume whenever you need to intervene. The `dsh-superagent 执行器` / `dsh-superagent 主 Session` entries in the mode picker are presets for the plugin's two session roles — pick **Standard** for ordinary chats; preset rows have no hide setting, and both presets are functionally required.
+**First use.** Nothing has to be configured: a fresh install runs local, with the inbox Source mounted and its local actor admitted by default. Drop a `.md` file into `<stateDir>/inbox/` (or use the panel's dispatch button) and its result lands in a reply file under `done/`; delivery is a commit on the ticket branch, merged by a person ([`docs/026`](docs/026-local-delivery.md)). GitHub delivery and its account/CLI/repository setup were removed; a legacy `mode` key is accepted and ignored. Optionally turn on Settings → Chief of staff: new main chats keep only dispatch/read tools, the tasks of one chat share a dedicated workspace, and an ended task returns the worker's complete result verbatim. The `dsh-superagent 执行器` / `dsh-superagent 主 Session` entries in the mode picker are presets for the plugin's two session roles — pick **Standard** for ordinary chats; preset rows have no hide setting, and both presets are functionally required.
 
 ## 文档索引
 
@@ -175,22 +162,21 @@ It is built on the [deepseek-ai/dsh-superagent-prototype](https://github.com/dee
 | [`docs/017`](docs/017-independent-layer.md) | 独立实现层：补上游未做的机制 |
 | [`docs/019`](docs/019-video-script.md) | 发布视频脚本（分镜 + 旁白） |
 | [`docs/020`](docs/020-release-checklist.md) | 发布检查清单：发布前逐项验证与回滚 |
-| [`docs/026`](docs/026-local-delivery.md) | `mode: local` 交付形态：选入路径（内置本地工作区）与默认值决策备忘、影响面与回滚 |
+| [`docs/026`](docs/026-local-delivery.md) | 默认本地交付：内置本地工作区、开箱即用默认值、影响面与回滚 |
 | [`docs/027`](docs/027-chat-router.md) | 主对话总管模式：工具剥夺、强制派发、独立会话与上下文隔离（可选功能，默认关闭） |
 | [`docs/028`](docs/028-platform-support.md) | 平台支持矩阵与差异台账（支持等级、平台差异、证据索引；唯一权威） |
 | [`docs/029`](docs/029-manual-verification.md) | POSIX 服务启动器真机验证清单（待执行，不是验证结果） |
 
 ## 常见问题
 
-**它会自己改我的仓库吗？** 只在你或名单里的人请求、或团队写下的规则允许时行动；它写出的内容都在它自己的账号名下，
-并出现在原 Thread 里。自动合并默认关闭。
+**它会自己改我的文件吗？** 只在你或名单里的人请求、或写下的规则允许时行动；每个工单有自己的执行目录，交付是工单分支上的一次本地提交，不推远端。同一总管对话派出的任务共享该对话的专属工作区。
 
-**必须有自己的 GitHub 账号吗？** 分两条路线，见 [`WINDOWS-SETUP.md`](docs/WINDOWS-SETUP.md) §6.0。走 **Mode B**（GitHub 派单、团队语义）需要专用智能体账号——它做的事都记在那个账号名下，不要用你自己的主账号。走 **Mode A**（本地收件目录派单）不需要第二个账号：丢文件即请求，结果写回信文件。两条路线都遵守「派单账号 ≠ 执行账号」。
+**需要 GitHub 账号吗？** 不需要。默认本地模式，本地收件目录与内置本地工作区开箱即用；GitHub 交付模式及其账号、CLI、仓库配置已移除。
 
 **需要常开一台机器吗？** 是。它是常驻进程；进程停了就不工作。外部可以挂一个定时检查（见 [`WINDOWS-SETUP.md`](docs/WINDOWS-SETUP.md)）
 作为最外层兜底。
 
-**数据存在哪里？** 每个实例一个状态目录：不配置时按 profile 派生 `<DSH home>/state/<profile>-superagent`（`superagent` profile 沿用 `state/superagent`），也可在 profile 的 `cordis.patch.yml` 显式指定 `stateDir` 覆盖：数据库、锁、工单目录、凭据目录都在其中。
+**数据存在哪里？** 每个实例一个状态目录：不配置时按 profile 派生 `<DSH home>/state/<profile>-superagent`（`superagent` profile 沿用 `state/superagent`），也可在 profile 的 `cordis.patch.yml` 显式指定 `stateDir` 覆盖：数据库、锁、工单目录、命令 shim 与 worker git 配置都在其中。
 卸载插件不会删它。
 
 **仓库里有没有绑定开发机的地方？** 没有。所有路径运行时推导，文档只用 `<install>`、`%LOCALAPPDATA%`、`<checkout>`
