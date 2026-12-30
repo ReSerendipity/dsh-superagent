@@ -126,7 +126,7 @@
     "tsdown": "0.23.7",
     "typescript": "7.0.2",
     "vite": "8.2.4",
-    "vitest": "4.1.12",
+    "vitest": "5.1.0",
     "@deepseek-ai/dsh-skill": "0.2.1-alpha.2",
     "@deepseek-ai/dsh-attachment": "0.2.1-alpha.2",
     "@deepseek-ai/dsh-client-ui-slots": "0.2.1-alpha.2",
