@@ -2,7 +2,7 @@
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 import { z } from 'zod'
-import { UserError, followupOwners, key, reasonText, type Decision, type DecisionKind, type EngineForMainSession, type EngineForPeople }
+import { UserError, followupOwners, key, reasonText, type Decision, type DecisionKind, type EngineForMainSession, type EngineForPeople, type Ticket }
   from '../../core/index.ts'
 import { IM_WORDS, NOTE_WORDS, wordCount } from '../../infra/text.ts'
 import { AssessmentSchema, EvalReadSchema, WorktreeNameSchema, type MasterAssessor } from '../assessment.ts'
@@ -13,6 +13,7 @@ import type { Sessions } from '../sessions.ts'
 import type { Settings } from '../settings.ts'
 import type { Store } from '../store.ts'
 import { AcknowledgementSchema, readTool, tool, type Tool } from './tool.ts'
+import { RETRY_KEY_PATTERN } from '../api.ts'
 import type { ApprovalRecord, CommandGate } from '../command-gate.ts'
 
 const RoutingNoteSchema = z.string().trim()
@@ -21,6 +22,7 @@ const RoutingNoteSchema = z.string().trim()
 export interface MainToolsHost {
   readonly context: Context
   readonly engine: Pick<EngineForMainSession, 'decide' | 'attach' | 'reply' | 'requestStatus' | 'note'> & EngineForPeople
+  retryTicket(ticketId: string, retryKey?: string): { ticket: Ticket; retryId: string; assignmentId: string; reused: boolean }
   readonly store: Pick<Store, 'tickets' | 'triggers' | 'threads' | 'atomic' | 'replyStatus' | 'settings'>
   readonly prompts: Pick<Prompts, 'preview' | 'save' | 'validate' | 'current'>
   readonly sessions: Pick<Sessions, 'status' | 'notify' | 'delivery' | 'modelRetry'>
@@ -36,11 +38,12 @@ export interface MainToolsHost {
   quietly<T>(run: () => T): T
 }
 /** Schedules an Engine pass to execute the recorded routing decision and formats the tool response. */
-function routed(host: MainToolsHost, result: { decision?: DecisionKind; reason: string; ticketId?: string | undefined }) {
+function routed(host: MainToolsHost, result: { decision?: DecisionKind; reason: string; ticketId?: string | undefined; retry_id?: string; reused?: boolean }) {
   host.requestPass()
   const ticket = result.ticketId ? host.store.tickets.get(result.ticketId) : undefined
   return { ...(result.decision ? { decision: result.decision } : {}), reason: result.reason,
-    ...(ticket ? { ticket: ticketCard(ticket) } : {}) }
+    ...(ticket ? { ticket: ticketCard(ticket) } : {}),
+    ...(result.retry_id ? { retry_id: result.retry_id } : {}), ...(result.reused !== undefined ? { reused: result.reused } : {}) }
 }
 const fromDecision = (decision: Decision) => ({ decision: decision.kind, reason: reasonText(decision.reason), ticketId: decision.ticketId })
 /**
@@ -83,7 +86,7 @@ function invalid(item: RouteItem): string | undefined {
   }
   return undefined
 }
-type Routed = { decision?: DecisionKind; reason: string; ticketId?: string | undefined; triggerIds?: readonly string[] }
+type Routed = { decision?: DecisionKind; reason: string; ticketId?: string | undefined; triggerIds?: readonly string[]; retry_id?: string; reused?: boolean }
 /**
  * Carry out one routing decision as its Engine command, in a transaction of its own. `decided` holds the Triggers that this
  * call's earlier items decided, with their batches.
@@ -107,7 +110,21 @@ function route(host: MainToolsHost, item: RouteItem, decided: ReadonlyMap<string
       return { ...fromDecision(decision), triggerIds: decision.triggerIds }
     }
     case 'attach': {
-      const ticket = host.quietly(() => host.engine.attach(item.ticket_id!, item.trigger_id, item.note ?? undefined))
+      const ticketId = item.ticket_id!, triggerId = item.trigger_id
+      const ticket = host.quietly(() => host.store.atomic(() => {
+        const before = host.store.tickets.get(ticketId)
+        const attached = host.engine.attach(ticketId, triggerId, item.note ?? undefined)
+        const beforeIds = new Set(before?.inputs.map(input => input.id))
+        const additions = attached.inputs.filter(input => input.kind === 'trigger' && input.triggerId === triggerId && !beforeIds.has(input.id))
+        // Upstream attach adds a second copy when the trigger was not previously fanned out; keep only the first new copy.
+        if (additions.length > 1) {
+          const duplicates = new Set(additions.slice(1).map(input => input.id))
+          attached.inputs = attached.inputs.filter(input => !duplicates.has(input.id))
+          attached.undelivered = attached.undelivered.filter(id => !duplicates.has(id))
+          host.store.tickets.save(attached)
+        }
+        return attached
+      }))
       return { reason: 'Attached: the ticket follows the trigger\'s thread and receives the trigger', ticketId: ticket.id }
     }
     // Through `engine.decide`, so only a person's message the gate admits with explicit strength stops a ticket.
@@ -163,9 +180,15 @@ export function mainTools(host: MainToolsHost, agent: Agent): Tool[] {
     routeTool(host),
     tool({
       name: 'orchestrator_ticket_retry',
-      description: 'Start a new assignment on an explicit human request to retry a ticket whose worker reported failed or blocked, or whose input was not delivered; the stalled one ends.',
-      schema: z.object({ ticket_id: z.string() }).strict(),
-      execute: async args => routed(host, { reason: 'Started a new assignment', ticketId: host.engine.retryTicket(args.ticket_id).id }),
+      description: 'Start a new assignment for a person/failed or person/blocked ticket, or person/delivery. Reuse retry_key to replay the same retry.',
+      schema: z.object({ ticket_id: z.string(), retry_key: z.string().regex(RETRY_KEY_PATTERN).optional() }).strict(),
+      execute: async args => {
+        const retried = host.retryTicket(args.ticket_id, args.retry_key)
+        return args.retry_key === undefined
+          ? routed(host, { reason: 'Started a new assignment', ticketId: retried.ticket.id })
+          : routed(host, { reason: retried.reused ? 'Retry already started with this idempotency key' : 'Started a new assignment',
+            ticketId: retried.ticket.id, retry_id: retried.retryId, reused: retried.reused })
+      },
     }),
     tool({
       name: 'orchestrator_ticket_request_status',

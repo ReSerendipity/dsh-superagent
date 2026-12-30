@@ -103,6 +103,10 @@ export interface PanelServer {
   searching?: (query: string) => Promise<void>
   setup: SetupView
   health: Record<string, Health>
+  /** The monitor snapshot the panel's Monitor tab reads; empty unless a test provides one. */
+  monitor?: ApiResponse<'GET monitor'>
+  /** The screen wall the panel requests after the user starts it; empty unless a test provides one. */
+  screen?: ApiResponse<'GET monitor/screen'>
   /** When true, all API requests return an empty 404 to simulate the host plugin being stopped. */
   down: boolean
   /** Count of responses not yet consumed by the client. */
@@ -311,6 +315,8 @@ const SourceSave = z.object({ enabled: z.boolean(), config: z.unknown() })
 const ROUTES: { [K in keyof Api]: Route<K> } = {
   'GET tickets/:id/diagnostic': { answer: () => refuse(404, 'Diagnostic export is not simulated by the panel fixture') },
   'GET state': { answer: stateView },
+  'GET monitor': { answer: () => server.monitor ?? { at: new Date().toISOString(), workers: [] } },
+  'GET monitor/screen': { answer: () => server.screen ?? { supported: true, capturing: false, frames: [] } },
   'GET overview': { answer: overviewView },
   'GET search': { query: ['q'], answer: async ({ query }) => {
     const q = query.q ?? ''
@@ -353,7 +359,8 @@ const ROUTES: { [K in keyof Api]: Route<K> } = {
 
     const ticket = ticketOf(params.id)
     if (!ticket) return refuse(404, 'Ticket not found')
-    return ticket.actions.retry ? { retried: true } : refuse(400, 'Only an open ticket can be retried, and only when its worker last reported failed or blocked and no person has sent a message since, or when delivering an Input to its worker failed',
+    return ticket.actions.retry ? { retried: true, retry_id: `retry-${params.id}`, assignment_id: `assignment-${params.id}`, reused: false }
+      : refuse(400, 'Only an open ticket can be retried, and only when its worker last reported failed or blocked and no person has sent a message since, or when delivering an Input to its worker failed',
       { code: 'notRetryable', values: {} })
   } },
   'POST tickets/:id/stop': { answer: ({ params }) => {

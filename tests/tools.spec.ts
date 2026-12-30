@@ -140,6 +140,18 @@ it('answers every routing tool in one shape: the decision it recorded, why, and 
   expect(TICKET_STATES).toContain(stopped.ticket.state)
 })
 
+it('attaches a fresh candidate to a worker exactly once', async () => {
+  const { ticket, sessionId } = await h.acceptedTicket(feishu('1', '@bot 修一下回归'))
+  const other = feishu('3', '@bot 附加请求', { root_id: 'om_3' })
+  h.runtime.receive(other); await h.runtime.idle()
+  await h.route({ kind: 'attach', ticket_id: ticket.id, trigger_id: other.id })
+  const stored = h.runtime.store.tickets.get(ticket.id)!
+  expect(stored.inputs.filter(input => input.kind === 'trigger' && input.triggerId === other.id)).toHaveLength(1)
+  await h.runtime.idle()
+  const copies = h.deliveries.mock.calls.filter(([call]) => call.sessionId === sessionId && call.text.includes('附加请求'))
+  expect(copies).toHaveLength(1)
+})
+
 it('routes several triggers in one call, in order, and answers a refused or failed item without undoing the others', async () => {
   const { ticket } = await h.acceptedTicket(feishu('1', '@bot 修一下回归'))
   const thanks = feishu('2', '@bot 谢谢'), request = feishu('3', '@bot 另一个问题'), other = feishu('4', '@bot 顺便看看这个'), more = feishu('6', '@bot 还有这个')

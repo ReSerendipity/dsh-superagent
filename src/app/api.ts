@@ -10,9 +10,12 @@ import type { SourceStatusView } from './views/sources.ts'
 import type { DecisionListView, SearchView, ThreadDetailView, ThreadListView } from './views/threads.ts'
 import type { TeamBoardView } from './views/team.ts'
 import type { ChatRouterTasksView, TicketListView } from './views/tickets.ts'
+import type { MonitorView } from './monitor.ts'
+import type { ScreenWallView } from './screen.ts'
 
 export const TICKET_FILTERS = ['open', 'person', 'working', 'idle', 'ended'] as const
 export const THREAD_FILTERS = ['subscribed', 'evaluating', 'recent', 'all'] as const
+export const RETRY_KEY_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,199}$/
 export type TicketFilter = typeof TICKET_FILTERS[number]
 export type ThreadFilter = typeof THREAD_FILTERS[number]
 interface Paged { offset?: number; limit?: number }
@@ -22,6 +25,8 @@ type Delivery = 'injected' | 'pending'
 export interface Api {
   'GET tickets/:id/diagnostic': { response: TicketDiagnostic }
   'GET state': { response: StateView }
+  'GET monitor': { response: MonitorView }
+  'GET monitor/screen': { response: ScreenWallView }
   'GET overview': { response: OverviewView }
   'GET search': { query: { q: string }; response: SearchView }
   'GET sources': { response: SourceStatusView[] }
@@ -38,7 +43,7 @@ export interface Api {
   'GET team/board': { response: TeamBoardView }
   'GET tickets/:id': { response: TicketPageView }
   'POST tickets': { body: { title: string; body?: string }; response: { file: string; inbox: string } }
-  'POST tickets/:id/retry': { response: { retried: true } }
+  'POST tickets/:id/retry': { response: { retried: true; retry_id: string; assignment_id: string; reused: boolean } }
   'POST tickets/:id/stop': { response: { stopped: true } }
   'POST executor/pause': { body: { paused: boolean }; response: { paused: boolean } }
   'PUT settings/:block': { body: { value: unknown; revision: number }; response: { revision: number; restarting: boolean } }

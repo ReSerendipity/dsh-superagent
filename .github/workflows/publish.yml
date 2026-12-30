@@ -63,6 +63,13 @@ jobs:
           fi
           echo "version=$package_version" >> "$GITHUB_OUTPUT"
 
+      - name: Validate the tagged build
+        run: |
+          pnpm typecheck
+          pnpm build
+          git diff --exit-code -- lib
+          pnpm vitest run
+
       - name: Skip when this version already exists on npm
         id: exists
         env:

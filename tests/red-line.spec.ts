@@ -21,12 +21,11 @@ const presetSlice = (id: string): string => {
 /** The tools a preset's plugin rows carry, by their `tool-*` ids. */
 const presetTools = (slice: string): string[] => [...slice.matchAll(/- id: (tool-[\w-]+)/g)].map(match => match[1]!)
 
-it('keeps every write, web and delegation tool out of the main Session allow list', () => {
-  const forbidden = ['write', 'edit', 'web_search', 'web_fetch', 'todo_write', 'subagent', 'list_subagent_models',
-    'send_message', 'list_agents', 'interrupt_agent']
+it('keeps shell, generic file, job, write, web and delegation tools out of the main Session', () => {
+  const forbidden = ['bash', 'pwsh', 'read', 'read_image', 'job_output', 'job_list', 'job_kill', 'write', 'edit',
+    'web_search', 'web_fetch', 'todo_write', 'subagent', 'list_subagent_models', 'send_message', 'list_agents', 'interrupt_agent']
+  expect(MASTER_TOOLS).toEqual(['skill'])
   expect(MASTER_TOOLS.filter(tool => forbidden.includes(tool))).toEqual([])
-  // The allow list names only DSH built-ins the profile really has, so it must stay a subset of the profile's
-  // own surface, which is where the preset assertions below carry the rest of the guarantee.
   expect(new Set(MASTER_TOOLS).size).toBe(MASTER_TOOLS.length)
 })
 
@@ -36,15 +35,14 @@ it('keeps the Executor allow list at the full work surface, which is the design,
   }
 })
 
-it('keeps the router preset file-locked and free of web, todo and subagent tools', () => {
+it('keeps the router preset free of shell, generic file, job, web, todo and subagent tools', () => {
   const router = presetSlice('dsh-superagent-router-preset')
   expect(router).toContain('id: dsh-superagent-router')
-  // File writes are off at the DSH layer, not only masked by the allow list.
-  expect(router).toContain('write: false')
-  expect(router).toContain('edit: false')
   const tools = presetTools(router)
-  expect(tools, 'no web/todo/subagent tools').toEqual(tools.filter(tool => !['tool-web', 'tool-todo', 'tool-subagent', 'tool-subagent-control'].includes(tool)))
-  expect(tools).toContain('tool-fs')
+  expect(tools, 'no shell/file/job/web/todo/subagent tools').toEqual(tools.filter(tool => ![
+    'tool-bash', 'tool-pwsh', 'tool-fs', 'tool-jobs', 'tool-web', 'tool-todo', 'tool-subagent', 'tool-subagent-control',
+  ].includes(tool)))
+  expect(tools).toContain('tool-skill')
 })
 
 it('keeps the worker preset at the full work surface: file writes, web, todo and subagents all present', () => {
@@ -53,7 +51,7 @@ it('keeps the worker preset at the full work surface: file writes, web, todo and
   for (const required of ['tool-fs', 'tool-web', 'tool-todo', 'tool-subagent']) {
     expect(tools, required).toContain(required)
   }
-  // The worker's tool-fs must not be file-locked the way the router's is.
+  // The worker's tool-fs must stay writable; the router has no generic file tool at all.
   expect(worker).not.toContain('write: false')
   expect(worker).not.toContain('edit: false')
 })

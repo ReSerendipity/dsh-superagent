@@ -302,7 +302,9 @@ Some generic modules still refer directly to GitHub or Feishu:
 | `src/app/instance-status.ts` | The per-instance status file another instance's viewer reads: the versioned `schema: 1` document of health, load, pause, Watchdog schedule and Ticket counts; its atomic replacement through a temporary file and rename with mode 0600 and validation before writing; and the mtime heartbeat used when the content did not change |
 | `src/app/instances-view.ts` | The read-only aggregator and its CLI (`lib/instances-view.js`, `--instances-status` / `--json`): one report per record in the instance registry (`config/instances.json`), derived from each state directory's status file, lock directory and pid, with a read-only HTTP fallback for instances older than the status file. It never writes, opens the database, takes the lock or starts anything |
 | `src/app/state-lock.ts` | The state directory's one-backend lock: `acquireStateLock` takes the lock and records its holder pid beside the status file, and a lock left by a holder that no longer runs is removed and taken again; a live holder's lock still refuses acquisition |
-| `src/app/watchdog.ts` | The external control loop of the official design (§6): builds the scheduled digest of Tickets, load and unhealthy parts, and drives a separate Session that observes and intervenes but never takes work |
+| `src/app/watchdog.ts` | The external control loop of the official design (§6): builds the scheduled digest of Tickets, their subagents, load and unhealthy parts, and drives a separate Session that observes and intervenes but never takes work |
+| `src/app/monitor.ts` | The live worker/subagent view behind the Monitor tab and `GET monitor`: folds `agent/created`, `session/event`, `agent/status`, `agent/error` and `agent/disposed` into one record per Session, groups subagents under their worker's Ticket, and seeds a Session first seen mid-run from the tail of its log. It observes only and owns no Session |
+| `src/app/screen.ts` | The opt-in screen wall behind `GET monitor/screen`: throttled still capture of the host desktop (Windows PowerShell/System.Drawing for every display, macOS `screencapture`, Linux `grim`/`gnome-screenshot`/`spectacle`/`scrot`/`import`), downscaled frames held in memory only, base64 for the JSON API, and abort on shutdown. It does not claim to be a per-Session framebuffer |
 | `src/app/state-store.ts` | The durable key/value seam (docs/017 P4, article §5): the interface a future remote store would implement, and an adapter that delegates to the local store with an optional namespace prefix |
 | `src/app/shards.ts` | Router sharding placement (article §2.1): FNV-1a Thread placement, Session ids per shard, and the load spread; wiring and the opt-in flag are separate |
 | `src/deployment.ts` | The plugin `Config` and `Machine`; `resolveDeployment` and `resolveFeishuBot` read the repository and the accounts from the Source settings, each CLI run as Executor shells run it; `SETUP_FIELDS` lists the Source fields setup reads. The code names no person, account or organization |
@@ -407,6 +409,8 @@ Some generic modules still refer directly to GitHub or Feishu:
 | `src/client/api.ts` | Calls and polls of the management API, typed by `src/app/api.ts`, and the Decision filters of the Eval status |
 | `src/client/route.ts` | The tabs, the settings groups, the typed routes that `parseRoute` reads, and the route memory with the settings group opened last |
 | `src/client/overview.tsx` | The overview |
+| `src/client/monitor.tsx` | The Monitor tab: each live worker Session with its subagents, last tool and arguments, last assistant line, counts and quiet time, in the poll of the management API; the optional screen wall above them |
+| `src/client/screen.tsx` | The screen wall's switch and display grid: off until the operator starts it, one card per frame, an image as a data URL, and the first-frame/error/unsupported states |
 | `src/client/about.tsx` | The guide page: what this panel is, what each page does, the first steps, usage notes, and links to the upstream and build repositories |
 | `src/client/source.tsx`, `trigger.tsx`, `eval.tsx`, `execution.tsx` | One file per stage: its status, and its settings where it has some |
 | `src/client/thread.tsx`, `ticket.tsx` | The record pages: a Thread with its timeline, and a Ticket with its authorization, Inputs, Assignments, one chrono view over all of them, and its actions in a bar that stays at the top |
@@ -473,7 +477,11 @@ Some generic modules still refer directly to GitHub or Feishu:
 | `tests/config-schema.spec.ts` | The declarative file's JSON Schema: exactly the declared blocks plus `$prune`, nothing required and an unknown top-level key rejected, the committed file equal to a fresh generation (with a negative control proving that comparison can fail), and the shipped example surviving the same parse the loader applies |
 | `tests/source-instances.spec.ts` | A Source instance naming its kind: the id default, several instances of one kind selected by kind, and a kind that is not a valid id |
 | `tests/service-script-windows.spec.ts` | The Windows branch of `scripts/dsh-superagent`: its usage, the profile-scoped pidfile and control directory, exit 1 with no pids (also for a recorded pid that is gone), the intentional-stop marker, and a `--respect-stop` restart that leaves it alone |
-| `tests/watchdog.spec.ts` | The Watchdog digest: the state it states, the judgement it asks for, the management-API header, silence when healthy, and the pieces it derives from Health and a Ticket |
+| `tests/watchdog.spec.ts` | The Watchdog digest: the state it states, the judgement it asks for, the management-API header, silence when healthy, the subagents it reports, and the pieces it derives from Health and a Ticket |
+| `tests/monitor.spec.ts` | The monitor fold: worker/subagent grouping by Ticket, nested depth, event folding, mid-run seeding, ignoring Router and chat Sessions, disposal, tool detail, and the `GET monitor` route |
+| `tests/screen.spec.ts` | The screen wall: one capture per interval, base64 frames, a later failure keeping the last good frame, disposal ignoring a late capture, an unsupported platform, and the `GET monitor/screen` route |
+| `tests/panel-monitor.spec.tsx` | The Monitor tab: each worker card names its Ticket, last tool and quiet time, and lists its subagents with theirs |
+| `tests/panel-screen.spec.tsx` | The screen wall in the panel: off until started, then one card per display as a data URL, and off again on Stop |
 | `tests/instance-roots.spec.ts` | The per-instance roots: the profile's default state directory resolving to DSH's shared `storages` and `sessions` unchanged, a custom state directory resolving under itself, and the warning for a missing or disagreeing `SUPERAGENT_DATA_HOME` |
 | `tests/instances-view.spec.ts` | The aggregator on five fixtures — alive, dead, a lock left behind, a corrupt status file and a future schema — each producing its own report, and an assertion that the whole aggregation performed no mutating `node:fs` call |
 | `tests/chain-of-recall.spec.ts` | Chain of recall: every card inlines the next hop's id and read path (Trigger → Thread → Ticket → Worker Session, Decision both ways), and the id a card names is the last segment of the path it gives |
@@ -488,6 +496,7 @@ Some generic modules still refer directly to GitHub or Feishu:
 | `tests/chat-router.spec.ts` | Chat chief of staff: presets, session matching, dispatch files and bounded isolated briefs |
 | `tests/tools.spec.ts` | The Sessions' tools: what `orchestrator_read` reads for each role, and the shapes and checks of the other main Session tools |
 | `tests/runtime-concurrency.spec.ts` | Work that overlaps: Triggers during a pass, Tickets that change during deliveries and launches |
+| `tests/ticket-retry.spec.ts` | A GitHub Issue from polling through acceptance, failure, idempotent HTTP/tool retry and one result reply |
 | `tests/http.spec.ts` | The same-origin and loopback checks, the status of each kind of failure, the body limit, path parameters and queries |
 | `tests/diagnostics.spec.ts` | Allowlist diagnostic facts exclude private task content, identifiers, paths and newly added fields |
 | `tests/verification.spec.ts` | Real Git workspaces and commands verify receipt reuse, nonzero exits, source/request changes, denied commands and commit-time guards |
@@ -504,7 +513,7 @@ Some generic modules still refer directly to GitHub or Feishu:
 | `tests/deployment.spec.ts`, `tests/environment.spec.ts`, `tests/index.spec.ts` | The plugin configuration and setup, the agent's process environment, the plugin entry |
 | `tests/windows-port.spec.ts` | The Windows port of the agent environment: batch shims and the marker they carry, the commands they block, and the agent account's `GH_CONFIG_DIR` |
 | `tests/github-channel.spec.ts` | The GitHub outbound channel: delivered receipts short-circuit the marker sweep, the idempotent POST carries its marker, a deleted target reads as gone, and a progress comment is posted once and then patched with its lines |
-| `tests/red-line.spec.ts` | The product red line as regressions: the main Session's allow list carries no write/web/subagent tool, the router preset is file-locked at the DSH layer and free of web/todo/subagent rows, and the worker preset keeps the full work surface |
+| `tests/red-line.spec.ts` | The product red line as regressions: the main Session allow list is skill-only, the router preset has no shell/generic-file/job/web/todo/subagent rows, and the worker preset keeps the full work surface |
 | `tests/guard-installer.spec.ts` | The logon starter `scripts/install-guard-startup.cmd` emits: VBScript quote pairing survives parsing, and the emitting lines stay out of parenthesized blocks |
 | `tests/service-script.spec.ts` | `scripts/dsh-superagent` against fake `ps`, `tmux` and `dsh` |
 | `tests/client.spec.tsx`, `tests/navigation.spec.ts`, `tests/controls.spec.tsx` | The client plugin's registration and polling, Session navigation and route memory, the local controls, and the panel's imports, which have no cycle |
@@ -582,13 +591,13 @@ The main Session has 14 application tools:
 
 Settings saves select `policy`, `eval`, `executor`, `pause`, or `source`; the last also names its Source id. A prompt save with `preview: true` composes text without saving.
 
-The main Session also has DeepSeek Harness's `skill`, `bash`, `read`, `read_image`, `job_output`, `job_list` and `job_kill`. Avoiding code reads is a prompt rule, not a tool restriction.
+The main Session keeps only DeepSeek Harness's `skill` tool. All context reads go through the scoped `orchestrator_read` resource grammar; generic file reads, shell commands and job controls are absent from both the allow list and router preset.
 
 ### Presets and wait limits
 
-New main Sessions use `dsh-superagent-router` (`ROUTER_PRESET`). Shell commands and job waits return after 5 seconds. If the Web UI selects another preset before the first turn, `Sessions` restores this preset, or `WORKER_PRESET` for a worker.
+New main Sessions use `dsh-superagent-router` (`ROUTER_PRESET`), which has no shell, generic file or job tools. If the Web UI selects another preset before the first turn, `Sessions` restores this preset, or `WORKER_PRESET` for a worker.
 
-The `noWait` guard in `src/app/sessions.ts` refuses main-Session shell commands that invoke `sleep` at a command position, shell `timeoutMs` above 30 seconds, and `job_output` waits above 5 seconds. Reports and job results arrive automatically, so waiting only delays incoming candidates.
+The `noWait` guard in `src/app/sessions.ts` remains as defense in depth if a shell or job tool is accidentally reintroduced. It refuses main-Session shell commands that invoke `sleep`, shell `timeoutMs` above 30 seconds, and `job_output` waits above 5 seconds; it is not the primary tool boundary.
 
 Existing main Sessions on `standard` also need explicit timeouts for foreground commands and job waits; otherwise that preset's defaults hold the step for 60 and 30 seconds respectively. The host determines the current preset through `presetForSession`, falls back to the Session projection or header, and assumes `standard` if it cannot read the value.
 
