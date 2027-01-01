@@ -4,10 +4,10 @@ const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"'
 const withoutHtml = (text: string): string => {
   let result = text
   for (;;) {
-    const next = result.replace(/<!--[\s\S]*?-->/g, '').replace(/<\/?[a-zA-Z][^>]*>/g, '')
+    const previous = result
+    result = result.replace(/<!--[\s\S]*?-->/g, '').replace(/<\/?[a-zA-Z][^>]*>/g, '')
       .replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (_match, name: string) => ENTITIES[name]!)
-    if (next === result) return result
-    result = next
+    if (result === previous) return result
   }
 }
 export function plain(text: string, lines = false): string {
