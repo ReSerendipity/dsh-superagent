@@ -1,13 +1,43 @@
 /** Text sanitization and formatting helpers for plain-text previews and HTML-free Markdown in views. */
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", nbsp: ' ' }
-/** Strips HTML comments and tags and decodes basic entities until the text stops changing, so nested or entity-encoded tags are caught too. */
+/** Removes HTML comments (`<!-- ... -->`) in one left-to-right pass. */
+const stripComments = (text: string): string => {
+  let out = ''
+  for (let i = 0; i < text.length;) {
+    if (text.startsWith('<!--', i)) {
+      const end = text.indexOf('-->', i + 4)
+      if (end !== -1) { i = end + 3; continue }
+    }
+    out += text.charAt(i)
+    i += 1
+  }
+  return out
+}
+/** Removes HTML tags (`<tag ...>` and `</tag>`) in one left-to-right pass. */
+const stripTags = (text: string): string => {
+  let out = ''
+  for (let i = 0; i < text.length;) {
+    if (text.charAt(i) === '<') {
+      let name = i + 1
+      if (text.charAt(name) === '/') name += 1
+      if (/[a-zA-Z]/.test(text.charAt(name))) {
+        const end = text.indexOf('>', name + 1)
+        if (end !== -1) { i = end + 1; continue }
+      }
+    }
+    out += text.charAt(i)
+    i += 1
+  }
+  return out
+}
+/** Strips HTML comments and tags and decodes basic entities until the text stops changing, so nested or entity-encoded constructs are caught too. */
 const withoutHtml = (text: string): string => {
   let result = text
   for (;;) {
-    const previous = result
-    result = result.replace(/<!--[\s\S]*?-->/g, '').replace(/<\/?[a-zA-Z][^>]*>/g, '')
-      .replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (_match, name: string) => ENTITIES[name]!)
-    if (result === previous) return result
+    const stripped = stripTags(stripComments(result))
+    const decoded = stripped.replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (_match, name: string) => ENTITIES[name]!)
+    if (decoded === result) return decoded
+    result = decoded
   }
 }
 export function plain(text: string, lines = false): string {
